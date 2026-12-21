@@ -47,7 +47,7 @@ def main():
             "portfolios": portfolios(r),
             "stress": summary(pd.read_parquet("private/stress.parquet")),
         }
-        path = Path("web/public/research.json")
+        path = root / "research.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, allow_nan=False, separators=(",", ":")))
         print(path, path.stat().st_size)
