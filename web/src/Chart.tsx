@@ -1,16 +1,9 @@
-import { useRef, useState, useEffect, useId } from "react";
-import { colors, pct, num, type Point } from "./data";
-import { Expand, Minimize } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ticks } from "d3-array";
+import { Expand, Minimize, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
+import { colors, num, pct, type Point } from "./data";
 
-export function Chart({
-  rows,
-  keys,
-  title,
-  percent = true,
-  band = false,
-  compact = false,
-  caption,
-}: {
+type Props = {
   rows: Point[];
   keys: string[];
   title: string;
@@ -18,183 +11,364 @@ export function Chart({
   band?: boolean;
   compact?: boolean;
   caption?: string;
-}) {
-  const id = useId(),
-    ref = useRef<HTMLDivElement>(null);
-  const [w, width] = useState(680),
-    [hover, set] = useState<number | null>(null),
+};
+export function Chart(props: Props) {
+  const rows = props.rows;
+  return (
+    <Plot
+      key={[rows[0]?.date, rows.at(-1)?.date, props.title].join("/")}
+      {...props}
+    />
+  );
+}
+function Plot({
+  rows: all,
+  keys,
+  title,
+  percent = true,
+  band = false,
+  compact = false,
+  caption,
+}: Props) {
+  const ref = useRef<HTMLDivElement>(null),
+    id = useId();
+  const [width, resize] = useState(650),
+    [focus, set] = useState<string | null>(null),
     [full, expand] = useState(false);
+  const [range, select] = useState([0, all.length - 1]),
+    [anchor, drag] = useState<number | null>(null);
+  const [start, end] = range;
+  const rows = all.slice(start, end + 1);
+  const dates = /^\d{4}-/.test(all[0]?.date);
+  function cursor(date: string | null) {
+    window.dispatchEvent(new CustomEvent("afrie-cursor", { detail: date }));
+  }
   useEffect(() => {
-    const ro = new ResizeObserver(([e]) =>
-      width(Math.max(220, e.contentRect.width)),
+    const obs = new ResizeObserver(([box]) =>
+      resize(Math.max(180, box.contentRect.width)),
     );
-    ro.observe(ref.current!);
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") expand(false);
-    };
-    window.addEventListener("keydown", esc);
+    obs.observe(ref.current!);
+    function link(e: Event) {
+      set((e as CustomEvent<string | null>).detail);
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        expand(false);
+        drag(null);
+        cursor(null);
+      }
+    }
+    window.addEventListener("afrie-cursor", link);
+    window.addEventListener("keydown", escape);
     return () => {
-      ro.disconnect();
-      window.removeEventListener("keydown", esc);
+      obs.disconnect();
+      window.removeEventListener("afrie-cursor", link);
+      window.removeEventListener("keydown", escape);
     };
   }, []);
-  const h = full ? innerHeight - 190 : compact ? 175 : w < 500 ? 233 : 290;
-  const all = rows
+  const height = full
+    ? Math.max(230, innerHeight - 245)
+    : compact
+      ? 170
+      : width < 480
+        ? 230
+        : 286;
+  const values = rows
     .flatMap((r) => keys.map((k) => r[k]))
     .filter((v): v is number => typeof v === "number");
-  const low = percent ? Math.min(0, ...all) : Math.min(...all) - 0.005,
-    high = percent
-      ? Math.max(0.00001, ...all) * 1.06
-      : Math.max(...all) + 0.005;
-  const x = (i: number) => 6 + ((w - 65) * i) / Math.max(1, rows.length - 1),
-    y = (v: number) => 8 + ((h - 39) * (high - v)) / (high - low);
-  const pts = (k: string) =>
+  const min = Math.min(...values),
+    max = Math.max(...values),
+    pad = (max - min || 0.01) * 0.12;
+  const lo = min >= 0 ? Math.max(0, min - pad) : min - pad,
+    hi = max + pad;
+  const x = (i: number) =>
+    5 + (i * (width - 65)) / Math.max(1, rows.length - 1);
+  const y = (v: number) => 10 + ((height - 43) * (hi - v)) / (hi - lo);
+  const fmt = (v: number) =>
+    percent ? pct(v, Math.abs(v) < 0.01 ? 2 : 1) : num(v, 3);
+  const points = (k: string) =>
     rows
       .map((r, i) => (r[k] == null ? "" : x(i) + "," + y(+r[k])))
       .filter(Boolean);
-  const fmt = (v: number) => (percent ? pct(v, 1) : num(v, 2));
-  const j = Math.min(hover ?? rows.length - 1, rows.length - 1);
+  const j = rows.findIndex((r) => r.date === focus),
+    active = j < 0 ? rows.length - 1 : j;
+  const index = (e: React.PointerEvent<SVGSVGElement>) =>
+    Math.max(
+      0,
+      Math.min(
+        rows.length - 1,
+        Math.round(
+          ((e.clientX - e.currentTarget.getBoundingClientRect().left - 5) /
+            (width - 65)) *
+            (rows.length - 1),
+        ),
+      ),
+    );
+  const zoom = (factor: number) => {
+    const count = Math.min(
+      all.length,
+      Math.max(2, Math.round(rows.length * factor)),
+    );
+    const left = Math.max(
+      0,
+      Math.min(
+        all.length - count,
+        Math.round(start + (j < 0 ? (end - start) / 2 : j) - (count - 1) / 2),
+      ),
+    );
+    select([left, left + count - 1]);
+    cursor(null);
+  };
+  const label = (k: string) =>
+    k === "actual"
+      ? "Realised"
+      : k.replace("signal_", "").replace(/^./, (s) => s.toUpperCase());
+  const n = Math.min(rows.length, width < 470 ? 3 : 6);
   return (
     <section className={"chart panel " + (full ? "full" : "")}>
       <div className="line">
         <h2>{title}</h2>
-        <button
-          className="bare"
-          aria-label="Toggle fullscreen"
-          onClick={() => expand(!full)}
-        >
-          {full ? <Minimize /> : <Expand />}
-        </button>
+        <div className="instruments">
+          <button
+            title="Zoom in"
+            aria-label="Zoom in"
+            disabled={rows.length <= 2}
+            onClick={() => zoom(0.6)}
+          >
+            <ZoomIn />
+          </button>
+          <button
+            title="Zoom out"
+            aria-label="Zoom out"
+            disabled={rows.length === all.length}
+            onClick={() => zoom(1.65)}
+          >
+            <ZoomOut />
+          </button>
+          <button
+            title="Reset range"
+            aria-label="Reset range"
+            onClick={() => select([0, all.length - 1])}
+          >
+            <RotateCcw />
+          </button>
+          <button aria-label="Toggle fullscreen" onClick={() => expand(!full)}>
+            {full ? <Minimize /> : <Expand />}
+          </button>
+        </div>
       </div>
       <div className="legend">
         {keys.map((k, i) => (
           <span key={k}>
             <i style={{ background: colors[i] }} />
-            {k === "actual" ? "Realised" : k.replace("signal_", "")}{" "}
-            <b>{rows[j]?.[k] != null ? fmt(+rows[j][k]) : "—"}</b>
+            {label(k)}{" "}
+            <b>{rows[active]?.[k] != null ? fmt(+rows[active][k]) : "—"}</b>
           </span>
         ))}
-        <time>{rows[j]?.date}</time>
       </div>
-      <div ref={ref}>
+      <div ref={ref} className="canvas">
         <svg
           className="plot"
           width="100%"
-          height={h}
-          role="img"
-          aria-label={title + " · arrow keys inspect values"}
+          height={height}
           tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowLeft" || e.key === "ArrowRight")
-              set(
-                Math.max(
-                  0,
-                  Math.min(
-                    rows.length - 1,
-                    j + (e.key === "ArrowLeft" ? -1 : 1),
-                  ),
-                ),
-              );
-          }}
-          onPointerMove={(e) =>
-            set(
-              Math.max(
-                0,
-                Math.min(
-                  rows.length - 1,
-                  Math.round(
-                    ((e.clientX -
-                      e.currentTarget.getBoundingClientRect().left -
-                      6) /
-                      (w - 65)) *
-                      (rows.length - 1),
-                  ),
-                ),
-              ),
-            )
+          role="slider"
+          aria-label={
+            title + " · inspect with arrows, zoom with plus and minus"
           }
-          onPointerLeave={() => set(null)}
+          aria-valuemin={1}
+          aria-valuemax={rows.length}
+          aria-valuenow={active + 1}
+          aria-valuetext={
+            rows[active].date +
+            " " +
+            keys
+              .map((k) => label(k) + " " + fmt(Number(rows[active][k])))
+              .join(", ")
+          }
+          onKeyDown={(e) => {
+            if (e.key === "+" || e.key === "=") zoom(0.6);
+            if (e.key === "-") zoom(1.65);
+            if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+              e.preventDefault();
+              cursor(
+                rows[
+                  e.key === "Home"
+                    ? 0
+                    : e.key === "End"
+                      ? rows.length - 1
+                      : Math.max(
+                          0,
+                          Math.min(
+                            rows.length - 1,
+                            active + (e.key === "ArrowLeft" ? -1 : 1),
+                          ),
+                        )
+                ].date,
+              );
+            }
+          }}
+          onBlur={() => cursor(null)}
+          onPointerDown={(e) => {
+            drag(index(e));
+            cursor(rows[index(e)].date);
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => cursor(rows[index(e)].date)}
+          onPointerUp={(e) => {
+            const b = index(e);
+            if (anchor !== null && Math.abs(anchor - b) > 2) {
+              select([
+                start + Math.min(anchor, b),
+                start + Math.max(anchor, b),
+              ]);
+              cursor(null);
+            }
+            drag(null);
+          }}
+          onPointerCancel={() => drag(null)}
+          onPointerLeave={() => {
+            if (anchor === null) cursor(null);
+          }}
+          onDoubleClick={() => select([0, all.length - 1])}
         >
           <defs>
-            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-              <stop stopColor="var(--green)" stopOpacity=".18" />
-              <stop offset="100%" stopColor="var(--green)" stopOpacity="0" />
-            </linearGradient>
+            <pattern id={id} width="4" height="4" patternUnits="userSpaceOnUse">
+              <path d="M2 0V4" stroke={colors[0]} opacity=".24" />
+            </pattern>
           </defs>
-          {Array.from({ length: 5 }, (_, i) => {
-            const v = low + ((high - low) * i) / 4;
-            return (
-              <g key={i}>
-                <path
-                  d={"M6 " + y(v) + " H" + (w - 58)}
-                  stroke="var(--edge)"
-                  strokeDasharray="3 3"
-                />
-                <text x={w - 1} textAnchor="end" y={y(v) + 4}>
-                  {fmt(v)}
-                </text>
-              </g>
-            );
-          })}
-          {Array.from({ length: w < 470 ? 3 : 6 }, (_, i) => {
-            const a = Math.round((i * (rows.length - 1)) / (w < 470 ? 2 : 5));
+          {ticks(lo, hi, 5).map((v) => (
+            <g key={v}>
+              <path
+                d={"M5 " + y(v) + "H" + (width - 58)}
+                stroke="var(--edge)"
+                strokeDasharray="2 3"
+              />
+              <text x={width - 1} y={y(v) + 4} textAnchor="end">
+                {fmt(v)}
+              </text>
+            </g>
+          ))}
+          {Array.from({ length: n }, (_, i) => {
+            const a = Math.round((i * (rows.length - 1)) / (n - 1));
             return (
               <text
-                key={i}
+                key={a}
                 x={x(a)}
-                y={h - 5}
-                textAnchor={
-                  !i ? "start" : a === rows.length - 1 ? "end" : "middle"
-                }
+                y={height - 6}
+                textAnchor={!i ? "start" : i === n - 1 ? "end" : "middle"}
               >
-                {rows[a]?.date.slice(0, rows.length < 20 ? 10 : 7)}
+                {rows[a].date.slice(0, rows.length < 20 ? 10 : 7)}
               </text>
             );
           })}
-          {rows.length > 1 && (
-            <polygon
-              fill={band ? "var(--shade)" : "url(#" + id + ")"}
-              points={[
-                ...pts(keys[0]),
-                ...(band
-                  ? pts(keys[1]).reverse()
-                  : [x(rows.length - 1) + "," + y(low), "6," + y(low)]),
-              ].join(" ")}
-            />
-          )}
+          <polygon
+            fill={band ? "var(--shade)" : "url(#" + id + ")"}
+            points={[
+              ...points(keys[0]),
+              ...(band
+                ? points(keys[1]).reverse()
+                : [x(rows.length - 1) + "," + y(lo), "5," + y(lo)]),
+            ].join(" ")}
+          />
           {keys.map((k, i) => (
             <polyline
               key={k}
-              points={pts(k).join(" ")}
+              points={points(k).join(" ")}
               fill="none"
               stroke={colors[i]}
-              strokeWidth={i ? 1.4 : 1.9}
+              strokeWidth={i ? 1.45 : 2.15}
               strokeLinejoin="round"
-              opacity={i ? 0.86 : 1}
             />
           ))}
-          {hover !== null && (
-            <path
-              d={"M" + x(j) + " 0 V" + (h - 26)}
-              stroke="var(--muted)"
-              strokeDasharray="4 4"
-            />
+          {j >= 0 && (
+            <>
+              <path
+                stroke="var(--muted)"
+                strokeDasharray="3 3"
+                d={
+                  "M" +
+                  x(j) +
+                  " 0 V" +
+                  (height - 25) +
+                  " M5 " +
+                  y(+rows[j][keys[0]]!) +
+                  "H" +
+                  (width - 55)
+                }
+              />
+              {anchor !== null && (
+                <rect
+                  x={x(Math.min(j, anchor))}
+                  y="0"
+                  width={Math.abs(x(j) - x(anchor))}
+                  height={height - 25}
+                  fill="var(--shade)"
+                />
+              )}
+            </>
           )}
           {keys.map(
             (k, i) =>
-              rows[j]?.[k] != null && (
+              rows[active][k] != null && (
                 <circle
                   key={k}
-                  cx={x(j)}
-                  cy={y(+rows[j][k])}
-                  r={3.5}
+                  cx={x(active)}
+                  cy={y(+rows[active][k]!)}
+                  r="3.6"
+                  stroke="var(--paper)"
                   fill={colors[i]}
-                  stroke="var(--bg)"
                 />
               ),
           )}
         </svg>
+        {j >= 0 && (
+          <div
+            className="tip"
+            style={
+              x(j) > width / 2
+                ? { right: width - x(j) + 8 }
+                : { left: x(j) + 8 }
+            }
+          >
+            {focus}
+            {keys.map((k, i) => (
+              <div key={k}>
+                <i style={{ background: colors[i] }} />
+                {label(k)} <strong>{fmt(+rows[j][k]!)}</strong>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
+      {dates && (
+        <div className="axisDates">
+          <input
+            type="date"
+            aria-label={title + " start"}
+            value={rows[0].date}
+            min={all[0].date}
+            max={all[end - 1].date}
+            onChange={(e) => {
+              const i = all.findIndex((r) => r.date >= e.target.value);
+              if (i >= 0 && i < end) select([i, end]);
+            }}
+          />{" "}
+          —{" "}
+          <input
+            type="date"
+            aria-label={title + " end"}
+            value={rows.at(-1)!.date}
+            min={all[start + 1].date}
+            max={all.at(-1)!.date}
+            onChange={(e) => {
+              const i = all.filter((r) => r.date <= e.target.value).length - 1;
+              if (i > start) select([start, i]);
+            }}
+          />
+          <span>Drag to zoom</span>
+        </div>
+      )}
       {caption && <small>{caption}</small>}
     </section>
   );

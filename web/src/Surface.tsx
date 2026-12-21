@@ -81,7 +81,7 @@ export default function Surface({
                       strokeWidth=".9"
                       fill={
                         "hsl(" +
-                        (v < 0 ? 10 : 159) +
+                        (v < 0 ? 10 : 211) +
                         " 47% " +
                         (24 + height(v) * 45) +
                         "%)"

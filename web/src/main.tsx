@@ -1,3 +1,4 @@
+import { Monitor } from "./Graphics";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import {
@@ -22,6 +23,9 @@ import {
   Command,
 } from "lucide-react";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/source-serif-4";
+import "@fontsource/ibm-plex-mono/400.css";
+import { PanelLeft, CalendarDays } from "lucide-react";
 import "./style.css";
 import { load, assets, horizons, type Data } from "./data";
 import { Markets, Tabs } from "./Markets";
@@ -66,7 +70,7 @@ function App() {
     [search, open] = useState(false),
     [query, type] = useState("");
   const [theme, mode] = useState(
-    localStorage.theme === "light" ? "light" : "dark",
+    localStorage.edition === "dark" ? "dark" : "light",
   );
   const [a, asset] = useState(
     assets.includes(localStorage.pair) ? localStorage.pair : "USD",
@@ -74,6 +78,7 @@ function App() {
   const [h, horizon] = useState(
     horizons.includes(+localStorage.horizon) ? +localStorage.horizon : 5,
   );
+  const [compact, collapse] = useState(localStorage.compact === "yes");
   const [model, pick] = useState("GARCH");
   useEffect(() => {
     load()
@@ -90,13 +95,28 @@ function App() {
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.theme = theme;
+    localStorage.edition = theme;
     localStorage.pair = a;
     localStorage.horizon = h;
     if (data) localStorage.forecaster = model;
   }, [a, h, theme, model, data]);
   useEffect(() => {
+    const previous = document.activeElement;
     const key = (e: KeyboardEvent) => {
+      if (search && ["Tab", "ArrowDown", "ArrowUp"].includes(e.key)) {
+        const items = Array.from(
+          document.querySelectorAll<HTMLElement>(".modal input,.modal button"),
+        );
+        const index = items.indexOf(document.activeElement as HTMLElement);
+        e.preventDefault();
+        items[
+          (index +
+            items.length +
+            (e.shiftKey || e.key === "ArrowUp" ? -1 : 1)) %
+            items.length
+        ]?.focus();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
         open((v) => !v);
@@ -107,8 +127,16 @@ function App() {
       }
     };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
+    return () => {
+      window.removeEventListener("keydown", key);
+      if (
+        search &&
+        previous instanceof HTMLElement &&
+        previous.tagName !== "INPUT"
+      )
+        previous.focus();
+    };
+  }, [search]);
   function navigate(i: number) {
     go(i);
     toggle(false);
@@ -137,26 +165,31 @@ function App() {
     return (
       <button
         key={i}
+        title={title}
+        aria-label={title}
         aria-current={page === i ? "page" : undefined}
         onClick={() => navigate(i)}
       >
         <Icon />
-        {title}
+        <span>{title}</span>
       </button>
     );
   };
   return (
     <>
       <div className={menu ? "veil" : ""} onClick={() => toggle(false)} />
-      <aside className={menu ? "open" : ""}>
+      <aside
+        className={(menu ? "open " : "") + (compact ? "collapsed" : "")}
+        inert={search}
+      >
         <div className="brand">
-          <svg width="29" height="29" viewBox="0 0 30 30">
+          <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
             <path
               fill="currentColor"
-              d="M1 25 13 3h6L7 25zm10 0 9-16 3 6-6 10zm10 0 4-7 4 7z"
+              d="M1 31 15 4h6L7 31zm10 0L23 8l3 6-9 17zm10 0 7-13 7 13z"
             />
           </svg>
-          AFRIE <sup>V2</sup>
+          <span>afrie</span>
           <button
             aria-label="Close"
             className="mobile"
@@ -180,7 +213,7 @@ function App() {
           </div>
         </div>
       </aside>
-      <main>
+      <main inert={search}>
         <header>
           <button
             aria-label="Menu"
@@ -189,11 +222,24 @@ function App() {
           >
             <Menu />
           </button>
+          <button
+            className="desktop bare"
+            aria-label="Toggle sidebar"
+            onClick={() => {
+              localStorage.compact = compact ? "no" : "yes";
+              collapse(!compact);
+            }}
+          >
+            <PanelLeft />
+          </button>
           <span className="crumb">
-            Workspace <ChevronRight />
+            Research desk <ChevronRight />
           </span>
-          {pages[page]}
+          <b className="issue"> {String(page + 1).padStart(2, "0")} / 10</b>
           <div className="spacer" />
+          <span className="asof">
+            <CalendarDays /> {market ? m.series.at(-1)!.date : "V2 archive"}
+          </span>
           <button
             className="search"
             aria-label="Search"
@@ -217,10 +263,11 @@ function App() {
             Code <ArrowUpRight />
           </a>
         </header>
-        <article key={page}>
+        <article key={page} data-page={page}>
           <div className="heading">
             <div>
               <div className="kicker">
+                <b>AFRIE &nbsp; / &nbsp; {String(page + 1).padStart(2, "0")}</b>
                 <i />
                 {page === 8
                   ? "SIMULATED STRESS"
@@ -263,6 +310,9 @@ function App() {
               </div>
             )}
           </div>
+          {page === 0 && (
+            <Monitor d={data} model={model} h={h} asset={a} choose={asset} />
+          )}
           {page < 4 ? (
             <Markets
               d={data}
@@ -288,6 +338,7 @@ function App() {
       {search && (
         <div className="modal" onClick={() => open(false)}>
           <div
+            aria-modal="true"
             role="dialog"
             aria-label="Jump to workspace"
             onClick={(e) => e.stopPropagation()}

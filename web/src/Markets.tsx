@@ -1,3 +1,4 @@
+import { Distribution, StateStrip } from "./Graphics";
 import { lazy, Suspense, useState } from "react";
 import { assets, horizons, pct, num, type Data, type Market } from "./data";
 import { Chart } from "./Chart";
@@ -133,6 +134,7 @@ export function Markets({
 }) {
   const [span, range] = useState("1Y"),
     [other, set] = useState("Historical");
+  const [bandMode, bandChoice] = useState("Quantiles");
   const visible =
     span === "All" ? 300 : span === "3Y" ? 156 : span === "1Y" ? 52 : 26;
   const rows = m.series.slice(-visible),
@@ -150,13 +152,31 @@ export function Markets({
             "Pinball loss": num(zone.pinball),
           }}
         />
-        <Chart
-          rows={m.series}
-          keys={["low", "high", "actual"]}
-          title="Conditional 5th–95th percentiles"
-          band
-          caption="Gradient-boosted quantiles of future realised volatility. Five-origin means for display. No guaranteed coverage."
+        <Tabs
+          labels={["Quantiles", "Rolling residuals"]}
+          active={bandMode}
+          choose={bandChoice}
         />
+        <Chart
+          rows={
+            bandMode === "Quantiles"
+              ? m.series
+              : m.series.filter((r) => r.lower !== null)
+          }
+          keys={
+            bandMode === "Quantiles"
+              ? ["low", "high", "actual"]
+              : ["lower", "upper", "actual"]
+          }
+          title={
+            bandMode === "Quantiles"
+              ? "Conditional 5th–95th percentiles"
+              : "Mature residual interval"
+          }
+          band
+          caption="Five-origin means for display. Nominal coverage is not guaranteed."
+        />
+        <Distribution rows={m.series} />
         <section className="panel">
           <h2>Calibration by filtered state</h2>
           <Table
@@ -199,6 +219,7 @@ export function Markets({
             Persistence: pct(m.persistence),
           }}
         />
+        <StateStrip rows={m.series} />
         <Chart
           rows={m.series}
           keys={["stress"]}
@@ -217,8 +238,8 @@ export function Markets({
     <>
       <Stats
         values={{
-          [model + " · last group"]: pct(+end[model]!),
-          "Realised · last group": pct(+end.actual!),
+          [model + " forecast"]: pct(+end[model]!),
+          Realised: pct(+end.actual!),
           "Full QLIKE": num(score.qlike),
           "Full MAE": pct(score.mae),
           "Stress probability": pct(+end.stress!, 1),
@@ -226,9 +247,7 @@ export function Markets({
       />
       <div className="tools">
         <Tabs labels={["6M", "1Y", "3Y", "All"]} active={span} choose={range} />
-        <small>
-          {rows[0].date} — {end.date}
-        </small>
+        <small>Chart window · five-origin means</small>
         {page === 1 && (
           <select
             aria-label="Comparison model"

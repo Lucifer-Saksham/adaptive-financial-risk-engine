@@ -1,3 +1,4 @@
+import { Matrix } from "./Graphics";
 import { lazy, Suspense, useState } from "react";
 import { num, pct, assets, type Data } from "./data";
 import { Stats, Table, Tabs } from "./Markets";
@@ -137,13 +138,14 @@ export function Risk({ d, page }: { d: Data; page: number }) {
                 active={matrix}
                 choose={show}
               />
-              <Table
-                headers={["", ...assets]}
-                rows={(matrix === "Correlation"
-                  ? p.correlation
-                  : p.covariance
-                ).map((r, i) => [assets[i], ...r.map((v) => num(v, 4))])}
+              <Matrix
+                correlation={matrix === "Correlation"}
+                values={matrix === "Correlation" ? p.correlation : p.covariance}
               />
+              <small>
+                Positive values in ink blue · negative in rust. Intensity shows
+                magnitude.
+              </small>
             </section>
           </div>
           <section className="panel">
