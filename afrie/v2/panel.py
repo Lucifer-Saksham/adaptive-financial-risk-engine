@@ -14,7 +14,7 @@ def ingest(root: Path = Path("private"), refresh: bool = False):
     source = root / "ecb.zip"
     raw = acquire() if refresh or not source.exists() else source.read_bytes()
     rates = parse(raw)
-    if len(rates) < 2 or (rates.index.weekday > 4).any():
+    if len(rates) < 2 or (rates.index.day_of_week > 4).any():
         raise ValueError("Invalid observation calendar")
     key = hashlib.sha256(raw).hexdigest()
     base = root / "v2"
