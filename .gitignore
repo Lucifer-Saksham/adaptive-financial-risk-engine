@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.*cache/
+.env*
+data/
+runs/
+private/
+*.db
+*.duckdb*
+*.parquet
+*.csv
+*.pkl
+*.joblib
+.streamlit/*
+!.streamlit/config.toml
+.DS_Store

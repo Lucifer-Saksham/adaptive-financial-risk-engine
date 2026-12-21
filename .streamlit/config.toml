@@ -1,0 +1,13 @@
+[theme]
+primaryColor="#168760"
+baseRadius="small"
+[theme.dark]
+backgroundColor="#141817"
+secondaryBackgroundColor="#1d2221"
+textColor="#ecefe9"
+[theme.light]
+backgroundColor="#fafbf9"
+secondaryBackgroundColor="#eff2ef"
+textColor="#202825"
+[browser]
+gatherUsageStats=false
