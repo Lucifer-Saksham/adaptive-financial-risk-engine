@@ -54,3 +54,23 @@ def test_vintages():
     assert pd.isna(a.a.iloc[0]) and a.a.tolist()[1:] == [1, 1, 2]
     with pytest.raises(ValueError):
         vintage_panel(r.assign(availability_basis="estimated"), dates, m)
+
+
+def test_lineage(tmp_path):
+    from afrie.lineage import load_fx, record_fx
+    from afrie.research import sensitivity
+
+    dates = pd.bdate_range("2000-01-01", periods=400)
+    m = generated("a" * 64, 400)
+    folder = tmp_path / m.dataset_version
+    folder.mkdir()
+    p = pd.DataFrame({"ridge": 0.1, "actual": 0.2}, index=dates[250:-5])
+    run = record_fx(folder, p, dates, m)
+    assert load_fx(folder).equals(p)
+    forecasts = pd.read_parquet(run / "forecasts.parquet")
+    assert forecasts.target_end.iloc[-1] == dates[-1]
+    assert forecasts.model_version_id.nunique() == 3
+    (run / "replay.parquet").write_bytes(b"corrupt")
+    with pytest.raises(ValueError):
+        load_fx(folder)
+    assert len(sensitivity(simulate("shock", 107))) == 5

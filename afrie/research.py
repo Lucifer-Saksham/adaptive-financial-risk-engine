@@ -38,3 +38,25 @@ def ablation(frame):
             )
         rows.append(out)
     return pd.concat(rows).assign(actual=y)
+
+
+def sensitivity(frame):
+    """Block permutation on out-of-fold data. No refits on perturbed test observations."""
+    x, y = features(frame), targets(frame)
+    rows = []
+    for t in range(200, len(y), 50):
+        test = x.loc[t : min(t + 49, y.index[-1])]
+        reg = ridge().fit(*eligible(x, y, t))
+        actual = y.loc[test.index]
+        error = abs(actual - np.maximum(reg.predict(test), 1e-6))
+        for col in test:
+            shifted = test.copy()
+            shifted[col] = np.roll(test[col].to_numpy(), 10)
+            change = abs(actual - np.maximum(reg.predict(shifted), 1e-6)) - error
+            rows.append(pd.DataFrame({"feature": col, "mae_change": change}))
+    return (
+        pd.concat(rows)
+        .groupby("feature")
+        .mean()
+        .sort_values("mae_change", ascending=False)
+    )

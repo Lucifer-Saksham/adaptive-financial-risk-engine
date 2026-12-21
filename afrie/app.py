@@ -8,7 +8,7 @@ from afrie.evaluation import scores
 from afrie.experiments import detection, run
 from afrie.features import features
 from afrie.market import WINDOWS, replay
-from afrie.research import ablation, bands, paired_interval
+from afrie.research import ablation, bands, paired_interval, sensitivity
 from afrie.simulation import SCENARIOS
 from afrie.ui import chart, metrics, skin, table
 
@@ -231,6 +231,11 @@ elif i == 6:
     metrics({"Sessions": len(f), "Origins": len(p), "Models": len(p.columns) - 1})
     st.subheader("Ridge feature ablation")
     table(scores(ablation(f)))
+    with st.expander("Feature sensitivity · out-of-fold Ridge"):
+        st.caption(
+            "MAE increase after circularly shifting one feature by ten sessions in each test fold. Diagnostic only."
+        )
+        table(sensitivity(f))
     st.subheader("Data permissions")
     table(
         pd.DataFrame(

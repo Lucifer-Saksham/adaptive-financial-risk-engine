@@ -12,6 +12,7 @@ import requests
 
 from .evaluation import scores, walk
 from .governance import Manifest
+from .lineage import load_fx, record_fx
 
 URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip"
 TERMS = (
@@ -101,7 +102,7 @@ def build():
     frame = pd.DataFrame({"session": range(len(r)), "return": r.values})
     p = walk(frame, 250, 63)
     p.index = r.index[p.index]
-    p.to_parquet(folder / "replay.parquet")
+    record_fx(folder, p, r.index, manifest)
     (path.parent / "active.txt").write_text(key)
     print(key, len(rates))
     print(scores(p.loc["2020":]).to_string())
@@ -118,7 +119,7 @@ def replay():
     m.require("research", "ml")
     if m.dataset_version != key or m.source_url != URL:
         raise ValueError("Wrong dataset")
-    return pd.read_parquet(root / key / "replay.parquet")
+    return load_fx(root / key)
 
 
 if __name__ == "__main__":
