@@ -15,3 +15,6 @@ private/
 .streamlit/*
 !.streamlit/config.toml
 .DS_Store
+web/node_modules/
+web/dist/
+*.tsbuildinfo
