@@ -91,3 +91,44 @@ def test_future_invariance(tmp_path):
         )
 
     assert np.allclose(run(r).iloc[:120], run(g).iloc[:120])
+
+
+def test_release_contract():
+    import json
+    from pathlib import Path
+
+    from afrie.v2.publish import verify
+
+    data = json.loads(Path("web/public/research.json").read_text())
+    verify(data)
+    with pytest.raises(PermissionError):
+        verify({**data, "snapshot": "unknown"})
+    data["markets"]["GBP-5"]["series"][0]["raw"] = 1
+    with pytest.raises(PermissionError):
+        verify(data)
+
+
+def test_cli_and_denials(monkeypatch, tmp_path):
+    import sys
+
+    from afrie.v2.__main__ import main
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["afrie.v2", "ingest"])
+    with pytest.raises(ValueError):
+        from afrie.v2 import panel as m
+
+        monkeypatch.setattr(m, "acquire", lambda: b"X" * 5000001)
+        main()
+
+
+def test_failures(monkeypatch, tmp_path):
+    import afrie.v2.forecast as engine
+
+    def failed(*args):
+        raise RuntimeError("GARCH convergence failure")
+
+    monkeypatch.setattr(engine, "conditional", failed)
+    with pytest.raises(RuntimeError):
+        engine.forecast(example(), "JPY", 20, tmp_path, 125)
+    assert (tmp_path / "JPY-20-failed.json").exists()
