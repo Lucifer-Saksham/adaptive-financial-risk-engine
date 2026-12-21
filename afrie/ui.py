@@ -6,7 +6,7 @@ def skin():
     st.markdown(
         """<style>
  [data-testid="stHeader"]{background:transparent;height:2.2rem}
- [data-testid="stToolbar"],#MainMenu,footer{display:none}
+ [data-testid="stToolbarActions"],[data-testid="stAppDeployButton"],#MainMenu,footer{display:none}
  .block-container{padding:3.1rem 3.4rem 3rem;max-width:1520px}
  [data-testid=stSidebarHeader]{height:2.5rem!important;padding:0!important} [data-testid=stSidebar] hr{margin:6px 0} [data-testid=stSidebar]{min-width:260px; max-width:260px;border-right:1px solid #89938f33}
  [data-testid=stSidebarUserContent]{padding:0 1rem!important}
