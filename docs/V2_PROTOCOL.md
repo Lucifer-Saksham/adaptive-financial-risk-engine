@@ -32,4 +32,3 @@ Lower paired loss is descriptive improvement. Require a paired interval excludin
 - [Treasury data](https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics)
 - [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
 - [Streamlit hosting](https://docs.streamlit.io/deploy/streamlit-community-cloud)
-
