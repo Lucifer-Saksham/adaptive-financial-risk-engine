@@ -4,7 +4,13 @@
 
 AFRIE investigates when a volatility forecast is useful, when its uncertainty estimates break down and whether retraining helps. The public workstation runs entirely in the browser using a precomputed research snapshot.
 
-![AFRIE V2 market intelligence, ECB reference rates transformed by AFRIE](docs/v2/d0.jpg)
+![AFRIE V2 market intelligence, ECB reference rates transformed by AFRIE](docs/v2.1/d0.jpg)
+
+## Explore version 2.1
+
+Select a quote in the market strip, drag over a period of interest and inspect the same date across linked plots. Compare conditional quantiles with rolling residual bands. The distribution counts groups of five forecast origins. The scorecards retain their full evaluation samples.
+
+[Before and after · all ten workspaces](docs/V2_1_DESIGN.md) · [Interview guide and résumé bullets](docs/V2_GUIDE.md#interview-preparation)
 
 ## What changed
 

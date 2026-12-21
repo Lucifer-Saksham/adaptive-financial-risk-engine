@@ -1,17 +1,17 @@
 # Five-minute analyst walkthrough
 
-1. [Market intelligence](v2/d0.jpg). Select EUR/JPY, 20D, GARCH. Switch between six months and the full display. The time buttons affect the chart only. Full-sample scores always cover 1,500 forecast origins. A plotted date is the final date in a group of five, not a live forecast.
-2. [Volatility forecasts](v2/d1.jpg). Select GJR-t and compare against Ridge. Filter the ranking to stress. Open the surface and drag horizontally or use Rotate. Its four rows are horizons, with equal row spacing, and columns are sequential five-origin groups. Use the numeric table for precise values.
-3. [Probability bands](v2/d2.jpg). Compare GBP 20D observed coverage against the nominal 90%. Check upper misses and width before drawing conclusions.
-4. [Market regimes](v2/d3.jpg). Inspect the forward-only probability series. Compare Ridge with and without a state input.
-5. [Crisis replay](v2/d4.jpg). Pick the 2008 window and press Play. The event timeline is a separate V1 five-session EUR/USD replay.
-6. [Model reliability](v2/d5.jpg). Choose the miss signal. Alert precision is a retrospective diagnostic, not a probability of future failure.
-7. [Adaptive policies](v2/d6.jpg). Find a rejected challenger or rollback in the ledger. Compare the equal and dynamic blend losses. No alert guarantee is implied.
-8. [Portfolio risk](v2/d7.jpg). Select Risk parity and compare the fitted weights with subsequent component risk. Switch the matrix from correlation to covariance. Inspect breach counts.
-9. [Stress testing](v2/d8.jpg). Select contagion. Compare historical exception rates against the synthetic shock, then inspect the wealth fan and the portfolio stress surface. The return grid is a separate deterministic scenario.
-10. [Research audit](v2/d9.jpg). Download the exact reviewed research response. Use Cmd/Ctrl+K to jump to another workspace. Theme and market choices persist locally. Arrow keys inspect focused time series. Escape exits chart fullscreen.
+1. [Market intelligence](v2.1/d0.jpg). Select EUR/JPY, 20D, GARCH. Switch between six months and the full display. Drag to zoom or enter dates to narrow a plot. Reset range restores its initial window. The time buttons affect the chart only. Full-sample scores always cover 1,500 forecast origins. A plotted date is the final date in a group of five, not a live forecast.
+2. [Volatility forecasts](v2.1/d1.jpg). Select GJR-t and compare against Ridge. Filter the ranking to stress. Open the surface and drag horizontally or use Rotate. Its four rows are horizons, with equal row spacing, and columns are sequential five-origin groups. Use the numeric table for precise values.
+3. [Probability bands](v2.1/d2.jpg). Compare GBP 20D observed coverage against the nominal 90%. Toggle Rolling residuals and inspect the histogram of grouped realisations. Check upper misses and width before drawing conclusions.
+4. [Market regimes](v2.1/d3.jpg). Inspect the forward-only probability series. Compare Ridge with and without a state input.
+5. [Crisis replay](v2.1/d4.jpg). Pick the 2008 window and press Play. The event timeline is a separate V1 five-session EUR/USD replay.
+6. [Model reliability](v2.1/d5.jpg). Choose the miss signal. Alert precision is a retrospective diagnostic, not a probability of future failure.
+7. [Adaptive policies](v2.1/d6.jpg). Find a rejected challenger or rollback in the ledger. Compare the equal and dynamic blend losses. No alert guarantee is implied.
+8. [Portfolio risk](v2.1/d7.jpg). Select Risk parity and compare the fitted weights with subsequent component risk. Switch the matrix from correlation to covariance. Inspect breach counts.
+9. [Stress testing](v2.1/d8.jpg). Select contagion. Compare historical exception rates against the synthetic shock, then inspect the wealth fan and the portfolio stress surface. The return grid is a separate deterministic scenario.
+10. [Research audit](v2.1/d9.jpg). Download the exact reviewed research response. Use Cmd/Ctrl+K to jump to another workspace. Theme and market choices persist locally. Arrow keys inspect focused time series. Escape exits chart fullscreen.
 
-[Light laptop layout](v2/l0.jpg) · [Mobile layout](v2/m0.jpg)
+[Dark tablet layout](v2.1/l0.jpg) · [Mobile layout](v2.1/m0.jpg)
 
 ## Interview preparation
 
