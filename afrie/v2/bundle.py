@@ -5,8 +5,6 @@ import pandas as pd
 
 from afrie.market import WINDOWS
 from afrie.models import ridge
-from afrie.monitoring import monitor
-from afrie.validation import strength
 
 from . import HORIZONS
 from .management import policies
@@ -26,9 +24,16 @@ def calibrate(r, a, h, start):
     pred = pd.Series(
         ridge().fit(train, y.loc[train.index]).predict(test), index=test.index
     ).clip(lower=1e-6)
-    # V1 monitor delays labels by five. Align its actual series for this horizon.
-    z = monitor(x.rv22, pred, pred + (pred - y.loc[pred.index]).abs().shift(h - 5), 21)
-    return float(strength(z).iloc[: -max(h, 5)].quantile(0.95))
+    base = pd.DataFrame(
+        {
+            "input": x.rv22.loc[test.index],
+            "prediction": pred,
+            "error": (pred - y.loc[test.index]).abs().shift(h),
+        }
+    )
+    ref = base.shift(21).rolling(126)
+    z = (base.rolling(21).mean() - ref.mean()) / ref.std().clip(lower=0.01)
+    return float(z.abs().max(axis=1).quantile(0.95))
 
 
 def compile_results(r, root):
