@@ -10,7 +10,7 @@ function Ranking({m,model,pick}:{m:Market,model:string,pick:(s:string)=>void}){
  const [zone,set]=useState('All')
  const key=zone==='All'?'qlike':zone==='Normal'?'normal':'stress'
  const list=Object.entries(m.models).sort((a,b)=>a[1][key]-b[1][key])
- return <section className="panel ranks"><div className="line"><h2>Model ranking</h2><select aria-label="Regime" value={zone} onChange={e=>set(e.target.value)}>{Object.keys(m.zones).map(v=><option key={v}>{v}</option>)}</select></div><div className="line"><small>Full sample · {m.zones[zone].n} origins</small><small>QLIKE ↓</small></div>{list.map(([k,v],i)=><button className={'rank '+(model===k?'active':'')} key={k} onClick={()=>pick(k)}><span>{String(i+1).padStart(2,'0')}</span>{k}<i><b style={{width:100*v[key]/list.at(-1)![1][key]+'%'}}/></i><code>{num(v[key])}</code></button>)}</section>
+ return <section className="panel ranks"><div className="line"><h2>Model ranking</h2><select aria-label="Regime" value={zone} onChange={e=>set(e.target.value)}>{Object.keys(m.zones).map(v=><option key={v}>{v}</option>)}</select></div><div className="line"><small>{zone} · {m.zones[zone].n} origins</small><small>QLIKE ↓</small></div>{list.map(([k,v],i)=><button className={'rank '+(model===k?'active':'')} key={k} onClick={()=>pick(k)}><span>{String(i+1).padStart(2,'0')}</span>{k}<i><b style={{width:100*v[key]/list.at(-1)![1][key]+'%'}}/></i><code>{num(v[key])}</code></button>)}</section>
 }
 export function Markets({d,a,h,m,model,pick,page}:{d:Data,a:string,h:number,m:Market,model:string,pick:(x:string)=>void,page:number}){
  const [span,range]=useState('1Y'),[other,set]=useState('Historical')
