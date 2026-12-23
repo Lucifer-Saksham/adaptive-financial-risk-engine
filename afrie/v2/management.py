@@ -29,10 +29,13 @@ def policies(panel, asset, h, p, threshold, controlled=False):
         train = x.iloc[cut - h - 755 : cut - h + 1]
         if len(train) != 756 or train.isna().any().any():
             raise ValueError("Training window unavailable")
-        return ridge().fit(train, y.loc[train.index])
+        variance = y.loc[train.index] ** 2
+        model = ridge().fit(train, np.log(variance + 1e-12))
+        return model, float(np.mean(variance / np.exp(model.predict(train))))
 
     def predict(model, dates):
-        values = model.predict(x.loc[dates])
+        estimator, factor = model
+        values = np.sqrt(factor * np.exp(estimator.predict(x.loc[dates])))
         if not np.isfinite(values).all() or min(values) <= 0:
             raise ValueError("Invalid management forecast")
         return values
