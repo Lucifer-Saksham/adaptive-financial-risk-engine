@@ -1,3 +1,13 @@
+# Scientific protocol · V3
+
+The active protocol freezes the retrospective sample, causal cutoffs, inference family and monitoring objective. The run amendment records the aborted management fit and subsequent positive link.
+
+[Protocol](docs/V3_PROTOCOL.md) · [Results and limitations](docs/V3_RESEARCH.md) · [Verification](docs/V3_FINAL_VERIFICATION.md)
+
+---
+
+## Historical record through V2.1
+
 # Provisional executable protocol
 At session t close use decimal log returns through t. Target sqrt(252 × mean squared returns over t+1…t+5). Withhold final five origins. Use expanding history, train only labels mature by decision time. Never shuffle. Fix model parameters before evaluation. Compare identical origins against historical volatility using MAE, RMSE and variance QLIKE (ratio − log ratio − 1, floor variance 1e-12). Report counts and paired block bootstrap uncertainty for overlapping outcomes. Separate validation from final holdout. No tuning on test. Report failures and negative results.
 Compare frozen, periodic and drift-triggered Ridge using only matured errors and chronological candidate validation. Log every decision. Use stable controls and known shocks across seeds. Measure false alarms before changes, misses and first detection delay. Replay dated crises only on licensed series. Revised history is retrospective. Point-in-time claims require verified availability timestamps and vintages. Synthetic simulations support neither historical nor investment claims.

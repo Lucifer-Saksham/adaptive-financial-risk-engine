@@ -1,3 +1,13 @@
+# Model card · V3
+
+Research use only. Compare volatility forecasts and management decisions on three related retrospective FX series. Use GARCH, EWMA and Ridge as references. Original Extended is a failure diagnostic. LogExtended remains vulnerable to extreme inputs. Bands undercovered and the performance gate made no FX updates. Human review is required before reusing the data or changing the snapshot. No automated investment decisions.
+
+[Protocol](docs/V3_PROTOCOL.md) · [Results and limitations](docs/V3_RESEARCH.md) · [Verification](docs/V3_FINAL_VERIFICATION.md)
+
+---
+
+## Historical record through V2.1
+
 # Model card · five-session volatility
 
 Intended use is forecast comparison and reliability research. The outcome is annualised root mean squared daily return over the next five observed sessions. The proxy omits intraday movements. Decimal 0.10 means 10%. Results do not estimate expected returns.

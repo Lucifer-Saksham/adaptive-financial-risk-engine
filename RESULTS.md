@@ -1,3 +1,13 @@
+# Research results · V3
+
+No clear first-versus-second separation in twelve cells. JPY one-session Extended loss was 85.70 versus 1.58 for LogExtended. GBP twenty-session quantile coverage was 73.8%. Stable alarms occurred on three of fifty paths. Performance matched Static.
+
+[Protocol](docs/V3_PROTOCOL.md) · [Results and limitations](docs/V3_RESEARCH.md) · [Verification](docs/V3_FINAL_VERIFICATION.md)
+
+---
+
+## Historical record through V2.1
+
 # Synthetic monitoring and retraining results
 
 The initial stable controls at commit 475edd0 spent 45.6%, 65.2% and 84.6% of eligible sessions in alert. The original detector also counted continuing alarms at onset. Exclude its detection delays from evidence.

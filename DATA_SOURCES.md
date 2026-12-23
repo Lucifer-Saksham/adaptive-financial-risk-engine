@@ -1,3 +1,13 @@
+# Data sources · V3
+
+V3 retains the same ECB digest and orientation. The private archive and predictions remain excluded. Public derivatives include grouped metrics, the worst Extended loss and transformed annualised risk values for each cohort, plus seed summaries. Portfolio FX backtests use reciprocal returns. Controlled shocks are synthetic.
+
+[Protocol](docs/V3_PROTOCOL.md) · [Results and limitations](docs/V3_RESEARCH.md) · [Verification](docs/V3_FINAL_VERIFICATION.md)
+
+---
+
+## Historical record through V2.1
+
 # Provenance and permitted use
 
 ## EUR/USD · retrospective
