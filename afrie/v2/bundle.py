@@ -4,53 +4,34 @@ import numpy as np
 import pandas as pd
 
 from afrie.market import WINDOWS
-from afrie.models import ridge
 
 from . import HORIZONS
+from .analytics import reconcile
 from .management import policies
+from .monitor import monitor
 from .portfolio import budget, covariance, exposures, optimise
-from .reliability import evidence
-from .signals import CORE, signals, target
-from .statistics import assess
+from .statistics import assess, holm
 from .tails import tails
 
 
-def calibrate(r, a, h, start):
-    x = signals(r, a)[CORE]
-    y = target(r[a], h)
-    t = start - 1500
-    train = x.iloc[t - h - 755 : t - h + 1]
-    test = x.iloc[t:start]
-    pred = pd.Series(
-        ridge().fit(train, y.loc[train.index]).predict(test), index=test.index
-    ).clip(lower=1e-6)
-    base = pd.DataFrame(
-        {
-            "input": x.rv22.loc[test.index],
-            "prediction": pred,
-            "error": (pred - y.loc[test.index]).abs().shift(h),
-        }
-    )
-    ref = base.shift(21).rolling(126)
-    z = (base.rolling(21).mean() - ref.mean()) / ref.std().clip(lower=0.01)
-    return float(z.abs().max(axis=1).quantile(0.95))
-
-
-def compile_results(r, root):
+def compile_results(r, root, limits):
     result = {}
     for a in r:
         for h in HORIZONS:
             key = f"{a}-{h}"
             p = pd.read_parquet(root / f"{key}.parquet")
-            limit = calibrate(r, a, h, r.index.get_loc(p.index[0]))
+            limit = limits[h]
+            z = monitor(r[a], h).loc[p.index]
             managed, events = policies(r, a, h, p, limit)
             managed.to_parquet(root / f"{key}-policies.parquet")
-            stats = assess(p, h, managed, events, limit)
+            stats = assess(p, h, managed, events, limit, z)
             stats.update(json.loads((root / f"{key}.json").read_text()))
             stats["threshold"] = limit
+            reconcile(p, managed, stats)
             # Aggregate consecutive five-origin groups, excluding source observations.
             data = (
-                p.join(evidence(p, h).add_prefix("signal_"))
+                p.drop(columns=["interval_score", "rolling_width", "crossed"])
+                .join(z.add_prefix("signal_"))
                 .join(managed.drop(columns="actual"))
                 .drop(columns="correlation")
             )
@@ -58,6 +39,7 @@ def compile_results(r, root):
             grouped["date"] = p.index[4::5].strftime("%Y-%m-%d")
             stats["series"] = json.loads(grouped.to_json(orient="records"))
             result[key] = stats
+    holm([row for m in result.values() for row in m["comparisons"].values()])
     return result
 
 
@@ -77,13 +59,6 @@ def portfolios(r):
         item = budget(obs, w)
         item["rolling"] = item["rolling"][::5]
         item.update(tails(obs, w))
-        item["surface"] = [
-            [
-                float(w @ np.array([i, j, (i + j) / 2]))
-                for i in np.linspace(-0.1, 0.1, 11)
-            ]
-            for j in np.linspace(-0.1, 0.1, 11)
-        ]
         result[k] = item
     return result
 

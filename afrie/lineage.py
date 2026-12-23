@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import subprocess
 import uuid
 from pathlib import Path
 
@@ -10,6 +9,7 @@ import pandas as pd
 
 from .evaluation import scores
 from .research import bands
+from .revision import revision
 
 
 def checksum(path):
@@ -59,13 +59,10 @@ def record_fx(folder, p, dates, manifest):
     p.to_parquet(run / "replay.parquet")
     metrics = scores(p)
     metrics.to_parquet(run / "evaluation_metrics.parquet")
-    git = subprocess.run(
-        ["git", "rev-parse", "HEAD"], text=True, capture_output=True, check=False
-    )
     metadata = {
         "snapshot": manifest.dataset_version,
         "experiment_id": run.name,
-        "git": git.stdout.strip() or "unversioned",
+        "git": revision(),
         "lock": checksum(Path("requirements.lock")),
         "seed": 7,
         "start": 250,

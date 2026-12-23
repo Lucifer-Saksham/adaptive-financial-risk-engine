@@ -5,12 +5,13 @@ import math
 from pathlib import Path
 
 from . import HORIZONS
+from .reliability import MODELS
 
 APPROVED = "2886679315f94db40bae4b14f1f958010ecb2caa102caa09bf91cc05ea211238"
 
 
 def verify(data: dict):
-    if data.get("snapshot") != APPROVED or data.get("version") != 2:
+    if data.get("snapshot") != APPROVED or data.get("version") != 3:
         raise PermissionError("Unreviewed release")
     if set(data) != {
         "version",
@@ -57,7 +58,7 @@ def verify(data: dict):
 
     visit(data)
     for cohort in data["markets"].values():
-        if len(cohort["series"]) != 300 or len(cohort["models"]) != 10:
+        if len(cohort["series"]) != 300 or set(cohort["models"]) != set(MODELS):
             raise ValueError("Unexpected resolution")
         allowed = (
             set(cohort["models"])
@@ -79,7 +80,7 @@ def verify(data: dict):
         )
         if any(set(row) != allowed for row in cohort["series"]):
             raise PermissionError("Unexpected prediction field")
-    if len(json.dumps(data)) > 4500000:
+    if len(json.dumps(data)) > 6000000:
         raise ValueError("Export too large")
 
 

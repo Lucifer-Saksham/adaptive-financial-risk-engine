@@ -1,10 +1,13 @@
 import numpy as np
 import pandas as pd
+from scipy.stats import binomtest
 
-from afrie.experiments import detection
 from afrie.simulation import SCENARIOS, simulate
-from afrie.validation import baseline, calibrate, challenger, strength
 
+from .management import policies
+from .monitor import episode, monitor
+from .reliability import scores
+from .signals import target
 from .tails import exceptions
 
 
@@ -24,28 +27,37 @@ def stress(kind, seed):
     return pd.DataFrame({"A": a, "B": rho * a + np.sqrt(1 - rho * rho) * b, "C": c})
 
 
-def study():
-    limit = calibrate()
+def study(limit):
     rows = []
     for seed in range(2000, 2050):
+        prefix = [
+            simulate("stable", seed + offset)["return"] for offset in (2000, 3000)
+        ]
         for kind in SCENARIOS:
-            x, y, p, z = baseline(simulate(kind, seed))
-            z.loc[z.health != "warming", "health"] = "healthy"
-            z.loc[strength(z) > limit, "health"] = "watch"
-            a, e = challenger(x, y, p, limit, 40)
-            error = (p - y.loc[p.index]).abs()
-            radius = error.shift(5).rolling(100).quantile(0.9)
+            path = simulate(kind, seed)["return"]
+            z = monitor(path, 5)
+            result = episode(z, 350, limit)
+            del result["peak"]
+            panel = pd.concat([*prefix, path], ignore_index=True).to_frame("A")
+            panel.index = pd.bdate_range("2000", periods=len(panel))
+            # Peer features are unused by controlled Ridge.
+            forecasts = target(panel.A, 5).iloc[-313:-5].to_frame("actual")
+            m, _events = policies(panel, "A", 5, forecasts, limit, True)
+            risk = scores(m.iloc[63:]).qlike
             rows.append(
-                {
-                    "scenario": kind,
-                    "seed": seed,
-                    **detection(z, kind),
-                    "mae": error.mean(),
-                    "gain": error.mean() - (a - y.loc[a.index]).abs().mean(),
-                    "coverage": (error[radius.notna()] <= radius.dropna()).mean(),
-                    "promotions": (e.action == "promote").sum(),
-                    "rollback": (e.action == "rollback").sum(),
-                }
+                dict(
+                    scenario=kind,
+                    seed=seed,
+                    **result,
+                    missed=1 - result["detected"],
+                    lower_trigger=episode(z, 350, 0.8 * limit)["detected"],
+                    higher_trigger=episode(z, 350, 1.2 * limit)["detected"],
+                    gain=risk.Scheduled - risk.Performance,
+                    static=risk.Static,
+                    scheduled=risk.Scheduled,
+                    performance=risk.Performance,
+                    drift=risk.Drift,
+                )
             )
         for kind in ["convergence", "breakdown", "contagion"]:
             r = stress(kind, seed)
@@ -73,6 +85,10 @@ def summary(frame):
                 lo, hi = np.quantile(
                     rng.choice(arr, (1000, len(arr))).mean(axis=1), [0.025, 0.975]
                 )
+                if col in {"detected", "missed", "lower_trigger", "higher_trigger"}:
+                    lo, hi = binomtest(int(arr.sum()), len(arr)).proportion_ci(
+                        method="wilson"
+                    )
                 values[col] = [float(arr.mean()), float(lo), float(hi)]
         result[name] = values
     return result

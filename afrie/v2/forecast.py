@@ -15,6 +15,20 @@ from .states import filtered
 from .uncertainty import calibration, interval
 
 
+def log_fit(train, truth, test):
+    """Global training-only retransformation. Conditional bias can remain."""
+    model = ridge().fit(train, np.log(truth**2 + 1e-12))
+    factor = np.mean(truth**2 / np.exp(model.predict(train)))
+    return np.sqrt(factor * np.exp(model.predict(test)))
+
+
+def scaled(base, actual, h):
+    if (base <= 0).any() or not np.isfinite(base).all():
+        raise ValueError("Nonpositive scaling input")
+    ratio = (actual / base) ** 2
+    return base * np.sqrt(ratio.shift(h).rolling(125).mean())
+
+
 def fit_fold(panel, asset, h, t, end, x, peer, y, yp, times):
     train = x.iloc[85 : t - h + 1]
     test = x.iloc[t:end]
@@ -44,16 +58,24 @@ def fit_fold(panel, asset, h, t, end, x, peer, y, yp, times):
         )
         result[label] = model.fit(a[columns], b).predict(test[columns])
         times[label] = times.get(label, 0) + perf_counter() - start
+    for label, cols in [("LogCore", CORE), ("LogExtended", list(x.columns[:-1]))]:
+        start = perf_counter()
+        result[label] = log_fit(train[cols], truth, test[cols])
+        times[label] = times.get(label, 0) + perf_counter() - start
     for label in ["GARCH", "GJR-t"]:
         start = perf_counter()
         result[label] = conditional(panel[asset], t, end, h, label == "GJR-t")
         times[label] = times.get(label, 0) + perf_counter() - start
     start = perf_counter()
-    result["low"], result["high"] = interval(train[CORE], truth, test[CORE])
+    result["low"], result["high"], result["crossed"] = interval(
+        train[CORE], truth, test[CORE], True
+    )
     times["Quantiles"] = times.get("Quantiles", 0) + perf_counter() - start
     if not np.isfinite(result).all().all():
         raise ValueError("Invalid model output")
-    return result.clip(lower=1e-6).assign(
+    if (result.drop(columns=["low", "high", "crossed"]) <= 0).any().any():
+        raise ValueError("Nonpositive forecast")
+    return result.assign(
         actual=y.loc[test.index], stress=test.stress, correlation=test.correlation
     )
 
@@ -82,6 +104,20 @@ def forecast(panel, asset, h, root, n=1500):
                 )
                 raise
     p = pd.concat(parts)
+    start = perf_counter()
+    first = end - n - 125 - h
+    train = x.iloc[85 : first - h + 1][CORE]
+    if len(train) < 60:
+        raise ValueError("Insufficient calibration history")
+    pre = x.iloc[first : end - n][CORE]
+    previous = pd.Series(
+        ridge().fit(train, y.loc[train.index]).predict(pre), index=pre.index
+    )
+    base = pd.concat([previous, p.Ridge])
+    p["Scaled"] = scaled(base, y.loc[base.index], h).loc[p.index]
+    if not np.isfinite(p.Scaled).all() or (p.Scaled <= 0).any():
+        raise ValueError("Scale failed")
+    times["Scaled"] = perf_counter() - start + times["Ridge"]
     p = p.join(calibration(p, h))
     p.to_parquet(root / f"{asset}-{h}.parquet")
     (root / f"{asset}-{h}.json").write_text(

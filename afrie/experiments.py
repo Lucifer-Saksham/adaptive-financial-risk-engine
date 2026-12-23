@@ -1,6 +1,5 @@
 import hashlib
 import json
-import subprocess
 import time
 import uuid
 from pathlib import Path
@@ -12,6 +11,7 @@ from .data import snapshot
 from .evaluation import scores, walk
 from .features import features
 from .monitoring import monitor
+from .revision import revision
 from .simulation import CHANGE, SCENARIOS, simulate
 
 
@@ -58,9 +58,7 @@ def register(scenario, seed, root="runs"):
     record = {
         "config": config,
         "config_hash": digest(json.dumps(config, sort_keys=True).encode()),
-        "code": subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], text=True
-        ).strip(),
+        "code": revision(),
         "lock": digest(Path("requirements.lock").read_bytes()),
         "scope": "local synthetic only",
         "status": "started",

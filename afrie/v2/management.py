@@ -5,26 +5,40 @@ import pandas as pd
 
 from afrie.models import ridge
 
-from .reliability import evidence, losses
+from .monitor import gates, monitor
+from .reliability import losses, qlike
 from .signals import CORE, signals, target
 
 
-def policies(panel, asset, h, p, threshold):
+def better(actual, new, old):
+    return (
+        qlike(actual**2, new**2, False).mean() < qlike(actual**2, old**2, False).mean()
+    )
+
+
+def policies(panel, asset, h, p, threshold, controlled=False):
     x = signals(panel, asset)[CORE]
     y = target(panel[asset], h)
     start = panel.index.get_loc(p.index[0])
+    if not p.index.equals(panel.index[start : start + len(p)]) or not np.allclose(
+        y.loc[p.index], p.actual
+    ):
+        raise ValueError("Unaligned outcomes")
 
-    def fit(i):
-        a = x.iloc[i - h - 755 : i - h + 1]
-        if len(a) != 756:
+    def fit(cut):
+        train = x.iloc[cut - h - 755 : cut - h + 1]
+        if len(train) != 756 or train.isna().any().any():
             raise ValueError("Training window unavailable")
-        return ridge().fit(a, y.loc[a.index])
+        return ridge().fit(train, y.loc[train.index])
 
-    def predict(m, idx):
-        return np.maximum(m.predict(x.loc[idx]), 1e-6)
+    def predict(model, dates):
+        values = model.predict(x.loc[dates])
+        if not np.isfinite(values).all() or min(values) <= 0:
+            raise ValueError("Invalid management forecast")
+        return values
 
     out = pd.DataFrame(index=p.index)
-    z = evidence(p, h)
+    checks = gates(monitor(panel[asset], h)).loc[p.index]
     audit = []
     initial = fit(start)
     out["Static"] = predict(initial, p.index)
@@ -34,64 +48,73 @@ def policies(panel, asset, h, p, threshold):
         ("Performance", "error"),
     ]:
         out[policy] = out.Static
+        incumbent = initial
         pending = None
-        version = 0
-        last = 0
+        version = last = 0
         budget = 24
         for j in range(63, len(p), 21):
             now = perf_counter()
-            decision = "skip"
             score = 0.0
-            i = start + j
+            cut = start + j
+            dates = p.index[j:]
+            before = version
             if pending is not None:
                 if j - version < 20 + h:
                     continue
-                old, previous = pending
+                shadow, previous = pending
                 idx = p.index[version : version + 20]
                 decision = "retain"
-                if (old.loc[idx] - p.actual.loc[idx]).abs().mean() < (
-                    out.loc[idx, policy] - p.actual.loc[idx]
-                ).abs().mean():
-                    out.loc[p.index[j] :, policy] = old.iloc[j:]
-                    version = previous
+                if better(
+                    p.actual.loc[idx], predict(shadow, idx), out.loc[idx, policy]
+                ):
+                    incumbent, version = shadow, previous
+                    out.loc[dates, policy] = predict(incumbent, dates)
                     decision = "rollback"
                 pending = None
+                cut = None
             elif j - last >= 63 and budget:
                 if key:
-                    score = z[key].iloc[j - 2 : j + 1].min(skipna=False)
+                    score = checks[key].iloc[j]
                     if not score > threshold:
                         continue
-                decision = "promote"
-                last = j
+                    cut -= h + 40
+                candidate = fit(cut)
                 budget -= 1
+                last = j
+                decision = "promote"
                 if key:
                     val = p.index[j - h - 39 : j - h + 1]
-                    candidate = fit(i - h - 40)
-                    if (p.actual.loc[val] - predict(candidate, val)).abs().mean() >= (
-                        p.actual.loc[val] - out.loc[val, policy]
-                    ).abs().mean():
+                    if not better(
+                        p.actual.loc[val],
+                        predict(candidate, val),
+                        predict(incumbent, val),
+                    ):
                         decision = "reject"
                     else:
-                        pending = out[policy].copy(), version
+                        pending = incumbent, version
                 if decision == "promote":
-                    out.loc[p.index[j] :, policy] = predict(fit(i), p.index[j:])
-                    version = j
-            if decision != "skip":
-                audit.append(
-                    {
-                        "date": str(p.index[j].date()),
-                        "policy": policy,
-                        "decision": decision,
-                        "version": version,
-                        "score": float(score),
-                        "remaining": budget,
-                        "seconds": perf_counter() - now,
-                    }
-                )
-    members = ["Ridge", "GARCH", "EWMA"]
-    cost = losses(p)[members].shift(h).rolling(63).mean()
-    weights = np.exp(-cost.clip(upper=20)).fillna(1.0)
-    out["Dynamic"] = (p[members] * weights).sum(axis=1) / weights.sum(axis=1)
-    out["Equal"] = p[members].mean(axis=1)
-    out["Switcher"] = p.Ridge.where(p.stress < 0.65, p["GJR-t"])
+                    incumbent, version = candidate, j
+                    out.loc[dates, policy] = predict(incumbent, dates)
+            else:
+                continue
+            audit.append(
+                {
+                    "date": str(p.index[j].date()),
+                    "policy": policy,
+                    "decision": decision,
+                    "version": version,
+                    "previous": before,
+                    "fit_cut": cut,
+                    "score": float(score),
+                    "remaining": budget,
+                    "seconds": perf_counter() - now,
+                }
+            )
+    if not controlled:
+        members = ["Ridge", "GARCH", "EWMA"]
+        cost = losses(p)[members].shift(h).rolling(63).mean()
+        weights = np.exp(-cost.clip(upper=20)).fillna(1.0)
+        out["Dynamic"] = (p[members] * weights).sum(axis=1) / weights.sum(axis=1)
+        out["Equal"] = p[members].mean(axis=1)
+        out["Switcher"] = p.Ridge.where(p.stress < 0.65, p["GJR-t"])
     return out.assign(actual=p.actual), audit

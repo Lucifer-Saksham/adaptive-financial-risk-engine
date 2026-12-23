@@ -6,6 +6,8 @@ from .portfolio import covariance
 
 
 def exceptions(hits, alpha=0.05):
+    if not 0 < alpha < 1 or not np.isin(hits, [0, 1]).all():
+        raise ValueError("Invalid exception series")
     hits = np.asarray(hits, dtype=int)
 
     def ll(n, k, p):
@@ -38,7 +40,6 @@ def tails(r, w):
     vol = sample.std()
     mu = sample.mean()
     draws = rng.standard_t(6, (2000, 63)) * np.sqrt(4 / 6) * vol + mu
-    normal = rng.normal(mu, vol, draws.shape)
     q = norm.ppf(0.95)
 
     def pair(loss):
@@ -49,7 +50,6 @@ def tails(r, w):
         "Historical": pair(-sample),
         "Gaussian": [float(q * vol - mu), float(vol * norm.pdf(q) / 0.05 - mu)],
         "Student t": pair(-draws[:, 0]),
-        "Monte Carlo": pair(-normal[:, 0]),
     }
     tests = {}
     for method in ["sample", "shrink", "ewma"]:
