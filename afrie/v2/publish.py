@@ -1,5 +1,6 @@
 """Validate the reviewed, transformed demo. New raw snapshots require fresh review."""
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -58,6 +59,38 @@ def verify(data: dict):
 
     visit(data)
     for cohort in data["markets"].values():
+        if set(cohort) != {
+            "comparisons",
+            "lead",
+            "coverage_ci",
+            "crossings",
+            "unavailable",
+            "models",
+            "zones",
+            "policies",
+            "events",
+            "alerts",
+            "prevalence",
+            "transitions",
+            "persistence",
+            "transfer",
+            "seconds",
+            "rows",
+            "threshold",
+            "failure",
+            "series",
+        }:
+            raise PermissionError("Unreviewed cohort fields")
+        if set(cohort["policies"]) != {
+            "Static",
+            "Scheduled",
+            "Drift",
+            "Performance",
+            "Dynamic",
+            "Equal",
+            "Switcher",
+        } or set(cohort["alerts"]) != {"input", "error"}:
+            raise PermissionError("Unreviewed policy or signal")
         if len(cohort["series"]) != 300 or set(cohort["models"]) != set(MODELS):
             raise ValueError("Unexpected resolution")
         allowed = (
@@ -85,4 +118,10 @@ def verify(data: dict):
 
 
 if __name__ == "__main__":
-    verify(json.loads(Path("web/public/research.json").read_text()))
+    blob = Path("web/public/research.json").read_bytes()
+    verify(json.loads(blob))
+    if (
+        hashlib.sha256(blob).hexdigest()
+        != "ac5a1c2d3e764427ddb3f99bdbf9e23037dac693067db525d0d78cde241a5282"
+    ):
+        raise PermissionError("Unreviewed artifact bytes")

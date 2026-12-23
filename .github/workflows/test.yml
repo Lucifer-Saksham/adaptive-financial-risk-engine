@@ -21,5 +21,5 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22.20.0'
-      - run: npm ci --ignore-scripts && npm run lint && npm run build
+      - run: npm ci --ignore-scripts && npm test && npm run lint && npm run build
         working-directory: web

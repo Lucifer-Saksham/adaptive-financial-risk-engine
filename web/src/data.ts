@@ -6,13 +6,34 @@ const n = z.number(),
 const row = z.object({ date: key }).catchall(n.nullable());
 const score = z.object({
   qlike: n,
+  extreme: n,
+  rank: n,
+  n: z.literal(1500),
   mae: n,
   rmse: n,
   ci: list,
   stress: n,
   normal: n,
 });
+const contrast = z.object({
+  ci: list.length(2),
+  delta: n,
+  n: z.literal(1500),
+  adjusted: n.min(0).max(1).optional(),
+});
 const market = z.object({
+  failure: z.object({
+    date: key,
+    forecast: n.positive(),
+    actual: n.nonnegative(),
+    corrected: n.positive(),
+    loss: n,
+    share: n.min(0).max(1),
+  }),
+  lead: contrast.extend({ pair: key }),
+  coverage_ci: list.length(2),
+  comparisons: dict(contrast.extend({ adjusted: n.min(0).max(1) })),
+  crossings: n,
   series: z.array(row).length(300),
   models: dict(score),
   policies: dict(dict(n)),
@@ -49,11 +70,12 @@ const portfolio = z.object({
   tail: dict(list),
   backtest: dict(dict(n.nullable())),
   paths: z.array(list),
-  surface: z.array(list),
 });
 const schema = z.object({
-  version: z.literal(2),
-  snapshot: key.length(64),
+  version: z.literal(3),
+  snapshot: z.literal(
+    "2886679315f94db40bae4b14f1f958010ecb2caa102caa09bf91cc05ea211238",
+  ),
   markets: dict(market),
   portfolios: dict(portfolio),
   stress: dict(dict(list)),
@@ -67,11 +89,27 @@ export const assets = ["USD", "GBP", "JPY"],
 export async function load() {
   const response = await fetch("./research.json");
   if (!response.ok) throw Error("Snapshot unavailable");
-  const d = schema.parse(await response.json());
+  return validate(await response.json());
+}
+export function validate(value: unknown) {
+  const d = schema.parse(value);
   for (const a of assets)
-    for (const h of horizons)
-      if (!d.markets[a + "-" + h]?.models.GARCH)
-        throw Error("Missing research cohort");
+    for (const h of horizons) {
+      const m = d.markets[a + "-" + h];
+      if (
+        !m?.models.GARCH ||
+        Object.keys(m.models).length !== 13 ||
+        !m.zones.All ||
+        !(m.zones.All.coverage >= 0 && m.zones.All.coverage <= 1) ||
+        Object.keys(m.comparisons).length !== 5 ||
+        m.series.some(
+          (r, i) =>
+            (i > 0 && r.date <= m.series[i - 1].date) ||
+            Object.keys(m.models).some((k) => !(Number(r[k]) > 0)),
+        )
+      )
+        throw Error("Invalid research cohort");
+    }
   return d;
 }
 export const pct = (x: number, d = 2) => (x * 100).toFixed(d) + "%";

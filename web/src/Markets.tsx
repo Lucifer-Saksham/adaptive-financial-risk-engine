@@ -21,7 +21,7 @@ export function Table({
   rows,
 }: {
   headers: string[];
-  rows: (number | string)[][];
+  rows: React.ReactNode[][];
 }) {
   return (
     <div className="scroll">
@@ -65,6 +65,94 @@ export function Tabs({
     </div>
   );
 }
+export function sortedModels(m: Market, zone: string) {
+  const key =
+    zone === "All" ? "qlike" : zone === "Normal" ? "normal" : "stress";
+  return Object.entries(m.models).sort((a, b) => a[1][key] - b[1][key]);
+}
+export function Evidence({
+  m,
+  policies = false,
+}: {
+  m: Market;
+  policies?: boolean;
+}) {
+  const rows = Object.entries(m.comparisons).filter(
+    ([name]) => name.startsWith("GJR-t") !== policies,
+  );
+  const width = Math.max(...rows.flatMap(([, v]) => v.ci.map(Math.abs)), 1e-10);
+  const pos = (x: number) => 50 + (49 * x) / width;
+  return (
+    <section className="panel">
+      <h2>Paired QLIKE differences · 1,500 origins</h2>
+      <Table
+        headers={[
+          "First minus second",
+          "Mean",
+          "95% block interval",
+          "Zero at centre",
+          "Holm p",
+        ]}
+        rows={rows.map(([name, v]) => [
+          name,
+          num(v.delta),
+          v.ci.map((x) => num(x)).join(" to "),
+          <span key={name} className="rangeBar" aria-hidden="true">
+            <i
+              style={{
+                left: pos(v.ci[0]) + "%",
+                width: (49 * (v.ci[1] - v.ci[0])) / width + "%",
+              }}
+            />
+            <b style={{ left: pos(v.delta) + "%" }} />
+          </span>,
+          num(v.adjusted),
+        ])}
+      />
+      <small>
+        Negative favours the first. Marginal intervals use 40-session blocks.
+        Holm adjusts 60 tests. Exploratory, with related quotes and overlapping
+        outcomes.
+      </small>
+    </section>
+  );
+}
+export function Failure({ m }: { m: Market }) {
+  const f = m.failure;
+  return (
+    <section className="panel">
+      <h2>Extended · largest single loss</h2>
+      <p>
+        {f.date} · {num(f.loss, 2)} QLIKE · {pct(f.share)} of aggregate loss
+      </p>
+      {[
+        ["Original", f.forecast],
+        ["LogExtended", f.corrected],
+        ["Realised", f.actual],
+      ].map(([label, value]) => (
+        <div className="failureRow" key={label}>
+          <span>{label}</span>
+          <i>
+            <b
+              style={{
+                width:
+                  (100 * Number(value)) /
+                    Math.max(f.actual, f.corrected, f.forecast) +
+                  "%",
+              }}
+            />
+          </i>
+          <code>{pct(Number(value), 4)}</code>
+        </div>
+      ))}
+      <small>
+        Annualised volatility on that origin. Loss above 10 on{" "}
+        {m.models.Extended.extreme} original and {m.models.LogExtended.extreme}{" "}
+        transformed forecasts. The log link ensures positivity, not calibration.
+      </small>
+    </section>
+  );
+}
 function Ranking({
   m,
   model,
@@ -77,11 +165,11 @@ function Ranking({
   const [zone, set] = useState("All");
   const key =
     zone === "All" ? "qlike" : zone === "Normal" ? "normal" : "stress";
-  const list = Object.entries(m.models).sort((a, b) => a[1][key] - b[1][key]);
+  const list = sortedModels(m, zone);
   return (
     <section className="panel ranks">
       <div className="line">
-        <h2>Model ranking</h2>
+        <h2>Observed ranking</h2>
         <select
           aria-label="Regime"
           value={zone}
@@ -176,6 +264,18 @@ export function Markets({
           band
           caption="Five-origin means for display. Nominal coverage is not guaranteed."
         />
+        <section className="panel">
+          <h2>Quantile coverage · 95% block interval</h2>
+          <p>
+            {m.coverage_ci.map((x) => pct(x, 1)).join(" to ")} · {zone.n}{" "}
+            origins · {m.crossings} crossings before ordering
+          </p>
+          <small>
+            Mean interval score {num(zone.interval_score)}. Rolling width{" "}
+            {pct(zone.rolling_width)} over {zone.rolling_n} mature comparisons.
+            Different samples and estimators.
+          </small>
+        </section>
         <Distribution rows={m.series} />
         <section className="panel">
           <h2>Calibration by filtered state</h2>
@@ -305,7 +405,12 @@ export function Markets({
       ) : (
         <>
           <section className="panel">
-            <h2>Paired evidence · full cohort</h2>
+            <h2>Exploratory leaders · {m.lead.pair}</h2>
+            <p>
+              Full sample difference {num(m.lead.delta)} · 95% interval{" "}
+              {m.lead.ci.map((x) => num(x)).join(" to ")}. Selected after
+              ranking. No established winner.
+            </p>
             <Table
               headers={[
                 "Model",
@@ -327,6 +432,8 @@ export function Markets({
               training quote: EUR/{m.transfer}.
             </small>
           </section>
+          <Evidence m={m} />
+          <Failure m={m} />
           <Suspense fallback={<p>Preparing surface…</p>}>
             <Surface
               matrix={horizons.map((n) =>

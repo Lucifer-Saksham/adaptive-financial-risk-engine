@@ -1,9 +1,10 @@
 {
   "name": "afrie-workstation",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test checks.mjs",
     "build": "tsc --noEmit && vite build --base=./",
     "dev": "vite --host 127.0.0.1",
     "lint": "oxlint src"

@@ -5,14 +5,14 @@ from .monitor import gates
 from .reliability import losses, qlike, scores
 
 
-def draws(d, block=40):
+def draws(d, block=40, replications=2000):
     """Circular block sums with exact final partial block."""
     x = np.asarray(d, float)
     n = len(x)
     if n < block or block < 1 or x.ndim != 1 or not np.isfinite(x).all():
         raise ValueError("Incomplete pairs")
     starts = np.random.default_rng(42).integers(
-        n, size=(2000, (n + block - 1) // block)
+        n, size=(replications, (n + block - 1) // block)
     )
     sizes = np.minimum(block, n - np.arange(0, n, block))
     total = np.r_[0, np.cumsum(np.tile(x, 2))]
@@ -33,6 +33,8 @@ def compare(left, right):
     diff = left - right
     mean = float(diff.mean())
     null = draws(diff - mean)
+    if np.count_nonzero(abs(null) >= abs(mean)) < 20:
+        null = draws(diff - mean, replications=19999)
     return {
         "delta": mean,
         "ci": bootstrap(diff),
@@ -115,7 +117,9 @@ def assess(p, h, managed, events, threshold, z):
     available &= (np.arange(len(p)) % 21) == 0
     future = loss.Ridge.shift(-21).rolling(21).mean()
     valid = z.notna().all(axis=1) & future.notna()
-    high = future > loss.Ridge.shift(h).rolling(126).mean() * 1.5
+    reference = loss.Ridge.shift(h).rolling(126).mean()
+    valid &= reference.notna()
+    high = future > reference * 1.5
     alerts = {}
     for key in z:
         alert = (checks[key] > threshold) & valid & available

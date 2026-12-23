@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { num, pct, type Data, type Market } from "./data";
 import { Chart } from "./Chart";
-import { Stats, Table } from "./Markets";
+import { Stats, Table, Evidence } from "./Markets";
 export function Reliability({
   d,
   page,
@@ -100,7 +100,7 @@ export function Reliability({
             "Alert threshold": num(m.threshold, 2),
             "Baseline event rate": pct(m.prevalence),
             Signal: signal,
-            "Flagged origins": m.alerts[signal].count ?? 0,
+            "Flagged reviews": m.alerts[signal].count ?? 0,
           }}
         />
         <div className="tools">
@@ -116,16 +116,16 @@ export function Reliability({
           <small>21 vs 126 sessions · standard deviation units</small>
         </div>
         <Chart
-          title="Drift evidence · Ridge"
+          title="Drift evidence · 22-session RMS"
           percent={false}
-          rows={m.series.slice(35)}
+          rows={m.series}
           keys={["signal_" + signal]}
           caption="Outcomes enter only after maturity. A distribution change is not necessarily forecast deterioration."
         />
         <section className="panel">
           <h2>Alert precision</h2>
           <Table
-            headers={["Signal", "Flagged origins", "Subsequent deterioration"]}
+            headers={["Signal", "Flagged reviews", "Subsequent deterioration"]}
             rows={Object.entries(m.alerts).map(([k, v]) => [
               k,
               v.count!,
@@ -134,7 +134,9 @@ export function Reliability({
           />
           <small>
             Event: next 21-origin average Ridge QLIKE exceeds 1.5× the previous
-            126 mature mean. Overlapping events are dependent.
+            126 mature mean. Three consecutive readings at 21-session reviews,
+            before cooldown. Input monitors RMS and error monitors its mature
+            absolute error. A high score alone does not establish deterioration.
           </small>
         </section>
       </>
@@ -148,22 +150,35 @@ export function Reliability({
         caption="Dynamic weights favour lower QLIKE over the previous 63 mature forecasts. Switcher selects GJR-t above the stress threshold."
       />
       <section className="panel">
-        <h2>Accuracy and cost</h2>
+        <h2>Accuracy and cost · 1,500 origins</h2>
         <Table
-          headers={["Policy", "QLIKE", "MAE", "Promotions", "Review time"]}
+          headers={[
+            "Policy",
+            "QLIKE",
+            "MAE",
+            "Promotions",
+            "Rejected",
+            "Rollbacks",
+            "Review time",
+          ]}
           rows={Object.entries(m.policies).map(([k, v]) => [
             k,
             num(v.qlike),
             pct(v.mae),
             v.updates,
+            v.reject,
+            v.rollback,
             v.seconds ? num(v.seconds, 3) + " s" : "—",
           ])}
         />
         <small>
-          Policy review time excludes shared model fits. Dynamic and Switcher
-          reuse walk-forward predictions.
+          Static, Scheduled, Drift and Performance share a 756-origin
+          log-variance Ridge fit. The other policies combine forecasts. Review
+          time excludes shared fits. Dynamic and Switcher reuse walk-forward
+          predictions.
         </small>
       </section>
+      <Evidence m={m} policies />
       <section className="panel">
         <h2>Decision trail</h2>
         <Table
@@ -188,8 +203,8 @@ export function Reliability({
         />
         <small>
           Scheduled refresh every 63 sessions. Triggered candidates need three
-          elevated readings and better held-out MAE. Shadow comparison may
-          restore the incumbent.
+          elevated readings and lower validation QLIKE on 40 mature origins.
+          Shadow comparison may restore the incumbent.
         </small>
       </section>
     </>

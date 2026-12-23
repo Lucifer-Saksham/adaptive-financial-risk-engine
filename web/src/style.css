@@ -934,3 +934,49 @@ footer {
     box-shadow: 1px 0 var(--edge);
   }
 }
+.rangeBar {
+  display: inline-block;
+  position: relative;
+  width: 148px;
+  height: 14px;
+  background: linear-gradient(
+    to right,
+    transparent 49.5%,
+    var(--muted) 49.5% 50.5%,
+    transparent 50.5%
+  );
+}
+.rangeBar i,
+.rangeBar b {
+  position: absolute;
+  top: 6px;
+  height: 2px;
+  background: var(--green);
+}
+.rangeBar b {
+  height: 8px;
+  width: 4px;
+  top: 3px;
+  transform: translateX(-50%);
+  background: var(--accent);
+}
+.failureRow {
+  display: grid;
+  grid-template-columns: 100px 1fr 94px;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.failureRow i {
+  background: var(--lift);
+}
+.failureRow b {
+  display: block;
+  height: 7px;
+  min-width: 1px;
+  background: var(--green);
+}
+.failureRow code {
+  text-align: right;
+}

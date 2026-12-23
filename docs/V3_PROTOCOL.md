@@ -15,3 +15,5 @@ Preserve portfolio weights and chronological backtests. Remove duplicate Gaussia
 ### Run amendment before policy scoring
 
 The initial synthetic run aborted when unconstrained volatility Ridge produced a nonpositive management prediction. No policy study was accepted. Use the already specified log-variance Ridge with training-only retransformation for all four retraining arms on both FX and simulation. Same histories and schedules. This is an observed failure-driven amendment, not a performance-selected change. Keep volatility Ridge in the point study. Synthetic controls are exploratory after this intervention.
+
+Numerical sensitivity pass. At 2,000 draws several centred tails had zero exceedances. For counts below 20, extend the same seeded stream to 19,999 null draws for finer p-value resolution. Keep interval draws and the full family unchanged. Precision diagnostics require a complete 126-origin mature reference. These diagnostics count qualifying review opportunities before cooldown, separately from actual policy events.

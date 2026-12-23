@@ -238,7 +238,7 @@ function App() {
           <b className="issue"> {String(page + 1).padStart(2, "0")} / 10</b>
           <div className="spacer" />
           <span className="asof">
-            <CalendarDays /> {market ? m.series.at(-1)!.date : "V2 archive"}
+            <CalendarDays /> {market ? m.series.at(-1)!.date : "V3 study"}
           </span>
           <button
             className="search"

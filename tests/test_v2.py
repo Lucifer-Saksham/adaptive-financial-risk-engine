@@ -84,7 +84,21 @@ def test_future_invariance(tmp_path):
         m, _ = policies(x, "USD", 10, p, 0.1)
         return pd.concat(
             [
-                p[["GARCH", "GJR-t", "Ridge", "Transfer", "low", "high", "Regime"]],
+                p[
+                    [
+                        "GARCH",
+                        "GJR-t",
+                        "Ridge",
+                        "Transfer",
+                        "LogExtended",
+                        "Scaled",
+                        "LogCore",
+                        "stress",
+                        "low",
+                        "high",
+                        "Regime",
+                    ]
+                ],
                 m.drop(columns="actual"),
             ],
             axis=1,

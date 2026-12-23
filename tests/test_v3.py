@@ -131,3 +131,133 @@ def test_policy_lineage():
         .equals(q.drop(columns="actual").loc[: idx[1300]])
     )
     assert monitor(r.A, 5).iloc[:1301].equals(monitor(changed.A, 5).iloc[:1301])
+
+
+def test_saved_candidate_and_shadow():
+    from afrie.models import ridge
+    from afrie.v2.signals import CORE, signals
+
+    idx = pd.bdate_range("2000", periods=1500)
+    panel = pd.DataFrame(
+        np.random.default_rng(9).normal(0, 0.01, (1500, 3)),
+        index=idx,
+        columns=list("ABC"),
+    )
+    y = target(panel.A, 5)
+    x = signals(panel, "A")[CORE]
+    predictions, events = policies(
+        panel, "A", 5, y.iloc[950:-5].to_frame("actual"), -100, True
+    )
+
+    def independent_fit(cut, dates):
+        train = x.iloc[cut - 760 : cut - 4]
+        target_var = y.loc[train.index].pow(2)
+        model = ridge().fit(train, np.log(target_var + 1e-12))
+        return np.sqrt(
+            np.exp(model.predict(x.loc[dates]))
+            * (target_var / np.exp(model.predict(train))).mean()
+        )
+
+    versions = {0: 950}
+    for e in events:
+        if e["policy"] != "Drift":
+            continue
+        date = pd.Timestamp(e["date"])
+        if e["decision"] == "promote":
+            versions[e["version"]] = e["fit_cut"]
+            dates = idx[idx.get_loc(date) : idx.get_loc(date) + 20]
+            np.testing.assert_allclose(
+                predictions.Drift.loc[dates], independent_fit(e["fit_cut"], dates)
+            )
+        if e["decision"] == "rollback":
+            assert idx.get_loc(date) - 950 - e["previous"] >= 24
+            np.testing.assert_allclose(
+                predictions.Drift.loc[date],
+                independent_fit(versions[e["version"]], [date])[0],
+            )
+    assert len(versions) > 1
+
+
+def test_degenerate_inputs_and_timing(monkeypatch):
+    from afrie.v2 import econometrics as econ
+    from afrie.v2.monitor import gates
+
+    class Invalid:
+        convergence_flag = 1
+
+        def fit(self, **kwargs):
+            return self
+
+    monkeypatch.setattr(econ, "arch_model", lambda *args, **kwargs: Invalid())
+    with pytest.raises(RuntimeError, match="convergence"):
+        econ.conditional(pd.Series([1, 2, 3]), 1, 2, 1)
+    z = pd.DataFrame({"input": [1.0, 2.0, 3.0, 0.0, 5.0]})
+    assert gates(z).iloc[2:, 0].tolist() == [1.0, 0.0, 0.0]
+    p = pd.DataFrame({"actual": [1.0, np.nan], "Ridge": 1.0, "low": 0.5, "high": 1.5})
+    assert np.isnan(calibration(p, 1).coverage.iloc[1])
+    with pytest.raises(ValueError):
+        qlike(-1, 2)
+    with pytest.raises(ValueError):
+        bootstrap(np.ones(30))
+
+
+def test_backtest_known_answer():
+    from scipy.stats import chi2, norm
+
+    from afrie.v2.tails import tails
+
+    hits = np.arange(200) % 10 == 0
+    actual = exceptions(hits)
+    assert actual["coverage_p"] == pytest.approx(
+        chi2.sf(2 * (20 * np.log(2) + 180 * np.log(0.9 / 0.95)), 1)
+    )
+    assert actual["independence_p"] is not None
+    x = pd.DataFrame(np.random.default_rng(56).normal(0, 0.01, (500, 3)))
+    w = np.array([1.0, 0.0, 0.0])
+    d = tails(x, w)
+    sample = x[0].iloc[-252:]
+    assert d["tail"]["Gaussian"][0] == pytest.approx(
+        norm.ppf(0.95) * sample.std() - sample.mean()
+    )
+    assert d["tail"]["Historical"][1] == pytest.approx(
+        -sample[sample <= sample.quantile(0.05)].mean()
+    )
+    assert set(d["tail"]) == {"Historical", "Gaussian", "Student t"}
+
+
+def test_duplicate_panel_and_quote_validation():
+    import io
+    from zipfile import ZipFile
+
+    from afrie.market import parse
+
+    for row in [
+        "2026-01-02,2,2,2",
+        "2026-01-01,0,1,2",
+        "2026-01-01,,2,2",
+        "2026-01-03,1,2,3",
+    ]:
+        buffer = io.BytesIO()
+        with ZipFile(buffer, "w") as archive:
+            archive.writestr(
+                "eurofxref-hist.csv", "Date,USD,JPY,GBP\n2026-01-02,1,2,3\n" + row
+            )
+        with pytest.raises(ValueError):
+            parse(buffer.getvalue())
+
+
+def test_calibration_replay():
+    from unittest.mock import patch
+
+    import afrie.v2.monitor as monitoring
+    from afrie.v2.monitor import calibrate
+
+    x = pd.DataFrame(
+        np.random.default_rng(33).normal(0, 0.01, (2100, 1)), columns=["USD"]
+    )
+    with patch.object(monitoring, "simulate", wraps=simulate) as sim:
+        threshold = calibrate(x, 5, 2000)
+        assert {args.args[1] for args in sim.call_args_list} == set(range(3000, 3100))
+    x.iloc[2000:] = 0.3
+    assert threshold == calibrate(x, 5, 2000)
+    assert threshold > 0

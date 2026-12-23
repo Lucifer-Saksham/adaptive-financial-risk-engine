@@ -1,9 +1,9 @@
 import { Matrix } from "./Graphics";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { num, pct, assets, type Data } from "./data";
 import { Stats, Table, Tabs } from "./Markets";
 import { Chart } from "./Chart";
-const Surface = lazy(() => import("./Surface"));
+
 export function Risk({ d, page }: { d: Data; page: number }) {
   const [allocation, change] = useState("Balanced"),
     [matrix, show] = useState("Correlation"),
@@ -31,7 +31,7 @@ export function Risk({ d, page }: { d: Data; page: number }) {
           <Table
             headers={[
               "Pair · horizon",
-              "Best QLIKE",
+              "Lowest observed",
               "Loss",
               "Band coverage",
               "Transfer MAE",
@@ -48,7 +48,12 @@ export function Risk({ d, page }: { d: Data; page: number }) {
           />
         </section>
         <section className="panel">
-          <h2>Research boundaries</h2>
+          <h2>Exploratory results · V3</h2>
+          <p>
+            All 12 first-versus-second loss intervals include zero. EUR/JPY
+            exposed a near-zero Extended prediction. Performance never triggered
+            on FX and reproduced Static.
+          </p>
           <p>
             ECB reference rates, modified by AFRIE. All tests are retrospective
             and exploratory. No historical release vintage, executable quote or
@@ -193,9 +198,12 @@ export function Risk({ d, page }: { d: Data; page: number }) {
               ])}
             />
             <small>
-              50 paired seeds · change at 350 except stable · bootstrap over
-              seeds. Delay is conditional on detection. Gain is static minus
-              adaptive MAE.
+              50 paths per scenario · change at 350 except stable. Wilson
+              intervals for detection and misses, path bootstrap otherwise.
+              Detection means either gate fired during 12 reviews. Delay counts
+              sessions among detections only. Lower and higher triggers use 80%
+              and 120% of threshold. Gain is Scheduled minus Performance QLIKE
+              at five sessions. Breach is a loss frequency.
             </small>
           </section>
           <Chart
@@ -211,14 +219,6 @@ export function Risk({ d, page }: { d: Data; page: number }) {
             band
             caption="2,000 hypothetical 63-session paths, starting wealth 1. Calibrated to the selected allocation."
           />
-          <Suspense fallback={<p>Loading mesh…</p>}>
-            <Surface
-              title="Portfolio stress · instantaneous return"
-              matrix={p.surface}
-              labels={p.surface.map((_, i) => String(i * 2 - 10) + "%")}
-              axis="USD columns and GBP rows from −10% to +10% · JPY shock equals their mean"
-            />
-          </Suspense>
         </>
       )}
     </>
