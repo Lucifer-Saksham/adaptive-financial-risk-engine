@@ -302,7 +302,7 @@ p {
   margin: 0;
 }
 h1 {
-  font: 450 clamp(35px, 3.45vw, 55px)/1.08 var(--serif);
+  font: 470 clamp(30px, 3vw, 44px)/1.08 var(--serif);
   letter-spacing: -0.052em;
   margin-top: 6px;
 }
@@ -459,13 +459,13 @@ p {
 }
 .rank {
   display: grid;
-  grid-template-columns: 21px 75px 1fr 55px;
+  grid-template-columns: 21px 84px 1fr 58px;
   width: 100%;
   text-align: left;
   border: 0;
   border-top: 1px solid var(--edge);
   border-radius: 0;
-  padding: 9px 5px;
+  padding: 7px 5px;
   background: none;
 }
 .rank:hover {
@@ -504,8 +504,8 @@ p {
 .legend i,
 .tip i {
   display: inline-block;
-  width: 14px;
-  height: 2px;
+  width: 16px;
+  border-top-width: 2px;
   vertical-align: middle;
   margin-right: 5px;
 }
@@ -560,7 +560,9 @@ p {
   border: 1px solid var(--edge);
   background: none;
   padding: 4px;
-  max-width: 130px;
+  width: 132px;
+  max-width: 100%;
+  min-height: 32px;
 }
 .axisDates span {
   margin-left: auto;
@@ -880,8 +882,34 @@ footer {
   .axisDates span {
     display: none;
   }
+  .instruments button,
+  .tabs button,
+  .filters select,
+  .bare,
+  .mobile,
+  .search {
+    min-height: 38px;
+    min-width: 36px;
+  }
   .instruments button {
-    padding: 4px;
+    padding: 8px;
+  }
+  .axisDates input {
+    min-height: 38px;
+    flex: 1 1 114px;
+    min-width: 0;
+  }
+  .rank {
+    min-height: 42px;
+  }
+  .filters {
+    row-gap: 8px;
+  }
+  .plotDate {
+    flex-basis: 100%;
+  }
+  .rank code {
+    font-size: 12px;
   }
   .kicker {
     letter-spacing: 0.4px;
@@ -889,7 +917,7 @@ footer {
     font-size: 9px;
   }
   .plot text {
-    font-size: 9px;
+    font-size: 10px;
   }
   .matrix td {
     font-size: 10px;
@@ -902,7 +930,7 @@ footer {
     inset: 0;
   }
   .rank {
-    grid-template-columns: 20px 70px 1fr 50px;
+    grid-template-columns: 20px 84px 1fr 58px;
   }
 }
 @keyframes rise {
@@ -929,6 +957,7 @@ footer {
 @media (max-width: 720px) {
   .scroll table:not(.matrix) tr > :first-child {
     position: sticky;
+    z-index: 1;
     left: 0;
     background: var(--paper);
     box-shadow: 1px 0 var(--edge);
@@ -939,12 +968,28 @@ footer {
   position: relative;
   width: 148px;
   height: 14px;
-  background: linear-gradient(
-    to right,
-    transparent 49.5%,
-    var(--muted) 49.5% 50.5%,
-    transparent 50.5%
-  );
+  vertical-align: middle;
+}
+.rangeBar::before {
+  content: "";
+  position: absolute;
+  inset: -6px auto -6px 50%;
+  border-left: 1px dashed var(--muted);
+}
+.rangeBar i::before,
+.rangeBar i::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  width: 1px;
+  height: 8px;
+  background: inherit;
+}
+.rangeBar i::before {
+  left: 0;
+}
+.rangeBar i::after {
+  right: 0;
 }
 .rangeBar i,
 .rangeBar b {
@@ -955,7 +1000,9 @@ footer {
 }
 .rangeBar b {
   height: 8px;
-  width: 4px;
+  width: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--paper);
   top: 3px;
   transform: translateX(-50%);
   background: var(--accent);
@@ -979,4 +1026,54 @@ footer {
 }
 .failureRow code {
   text-align: right;
+}
+
+.plotDate {
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+.legend span {
+  white-space: nowrap;
+}
+.rank.active {
+  box-shadow: inset 2px 0 var(--accent);
+}
+.rank.active code {
+  font-weight: 600;
+}
+.rank b {
+  transition: width 160ms ease-out;
+}
+.scroll tbody tr:hover {
+  background: var(--shade);
+}
+.instruments button:enabled:hover {
+  background: var(--lift);
+  color: var(--text);
+}
+.tip {
+  max-width: calc(100% - 8px);
+  z-index: 2;
+}
+@media (max-width: 700px) {
+  .filters select {
+    font-size: 12px;
+  }
+  .stats small {
+    line-height: 1.5;
+  }
+  [data-page="0"] .stats > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  [data-page="0"] .stats strong {
+    font-size: 14px;
+  }
+  .heading {
+    gap: 12px;
+  }
+  main {
+    transition: none;
+  }
 }

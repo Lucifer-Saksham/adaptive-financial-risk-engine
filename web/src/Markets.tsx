@@ -90,7 +90,7 @@ export function Evidence({
           "First minus second",
           "Mean",
           "95% block interval",
-          "Zero at centre",
+          "95% CI · centred on 0",
           "Holm p",
         ]}
         rows={rows.map(([name, v]) => [
@@ -110,9 +110,10 @@ export function Evidence({
         ])}
       />
       <small>
-        Negative favours the first. Marginal intervals use 40-session blocks.
-        Holm adjusts 60 tests. Exploratory, with related quotes and overlapping
-        outcomes.
+        The dot marks the mean. Negative values favour the first model.
+        Intervals crossing zero leave the direction uncertain. Marginal
+        intervals use 40-session blocks. Holm adjusts 60 tests. Exploratory,
+        with related quotes and overlapping outcomes.
       </small>
     </section>
   );
@@ -184,10 +185,11 @@ function Ranking({
         <small>
           {zone} · {m.zones[zone].n} origins
         </small>
-        <small>QLIKE ↓</small>
+        <small>QLIKE · lower is better</small>
       </div>
       {list.map(([k, v], i) => (
         <button
+          aria-pressed={model === k}
           className={"rank " + (model === k ? "active" : "")}
           key={k}
           onClick={() => pick(k)}
@@ -369,7 +371,7 @@ export function Markets({
               ? [model, "actual", other]
               : [model, "actual"]
           }
-          caption="Each point averages five consecutive forecast origins. Hover or use arrow keys to inspect."
+          caption="Each date ends a group of five forecast origins. Hover, tap or use arrow keys to inspect the mean."
         />
         <Ranking m={m} model={model} pick={pick} />
       </div>

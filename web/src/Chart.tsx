@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ticks } from "d3-array";
 import { Expand, Minimize, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 import { colors, num, pct, type Point } from "./data";
@@ -30,8 +30,7 @@ function Plot({
   compact = false,
   caption,
 }: Props) {
-  const ref = useRef<HTMLDivElement>(null),
-    id = useId();
+  const ref = useRef<HTMLDivElement>(null);
   const [width, resize] = useState(650),
     [focus, set] = useState<string | null>(null),
     [full, expand] = useState(false);
@@ -158,9 +157,15 @@ function Plot({
         </div>
       </div>
       <div className="legend">
+        <time className="plotDate">{rows[active].date}</time>
         {keys.map((k, i) => (
           <span key={k}>
-            <i style={{ background: colors[i] }} />
+            <i
+              style={{
+                borderColor: colors[i],
+                borderTopStyle: band && i < 2 ? "dashed" : "solid",
+              }}
+            />
             {label(k)}{" "}
             <b>{rows[active]?.[k] != null ? fmt(+rows[active][k]) : "—"}</b>
           </span>
@@ -183,7 +188,14 @@ function Plot({
             rows[active].date +
             " " +
             keys
-              .map((k) => label(k) + " " + fmt(Number(rows[active][k])))
+              .map(
+                (k) =>
+                  label(k) +
+                  " " +
+                  (rows[active][k] == null
+                    ? "unavailable"
+                    : fmt(Number(rows[active][k]))),
+              )
               .join(", ")
           }
           onKeyDown={(e) => {
@@ -232,11 +244,6 @@ function Plot({
           }}
           onDoubleClick={() => select([0, all.length - 1])}
         >
-          <defs>
-            <pattern id={id} width="4" height="4" patternUnits="userSpaceOnUse">
-              <path d="M2 0V4" stroke={colors[0]} opacity=".24" />
-            </pattern>
-          </defs>
           {ticks(lo, hi, 5).map((v) => (
             <g key={v}>
               <path
@@ -263,7 +270,8 @@ function Plot({
             );
           })}
           <polygon
-            fill={band ? "var(--shade)" : "url(#" + id + ")"}
+            fill="var(--shade)"
+            fillOpacity={band ? 1 : 0.48}
             points={[
               ...points(keys[0]),
               ...(band
@@ -277,7 +285,8 @@ function Plot({
               points={points(k).join(" ")}
               fill="none"
               stroke={colors[i]}
-              strokeWidth={i ? 1.45 : 2.15}
+              strokeWidth={band && i < 2 ? 1.4 : i ? 1.7 : 2.15}
+              strokeDasharray={band && i < 2 ? "5 3" : undefined}
               strokeLinejoin="round"
             />
           ))}
@@ -334,8 +343,14 @@ function Plot({
             {focus}
             {keys.map((k, i) => (
               <div key={k}>
-                <i style={{ background: colors[i] }} />
-                {label(k)} <strong>{fmt(+rows[j][k]!)}</strong>
+                <i
+                  style={{
+                    borderColor: colors[i],
+                    borderTopStyle: band && i < 2 ? "dashed" : "solid",
+                  }}
+                />
+                {label(k)}{" "}
+                <strong>{rows[j][k] == null ? "—" : fmt(+rows[j][k])}</strong>
               </div>
             ))}
           </div>
