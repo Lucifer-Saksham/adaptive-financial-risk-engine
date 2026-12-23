@@ -68,10 +68,10 @@ function Plot({
   const height = full
     ? Math.max(230, innerHeight - 245)
     : compact
-      ? 170
-      : width < 480
+      ? 120
+      : width < 420
         ? 230
-        : 286;
+        : 179;
   const values = rows
     .flatMap((r) => keys.map((k) => r[k]))
     .filter((v): v is number => typeof v === "number");
@@ -122,7 +122,10 @@ function Plot({
     k === "actual"
       ? "Realised"
       : k.replace("signal_", "").replace(/^./, (s) => s.toUpperCase());
-  const n = Math.min(rows.length, width < 470 ? 3 : 6);
+  const n = Math.min(
+    rows.length,
+    Math.max(2, Math.min(7, Math.floor((width - 60) / 85))),
+  );
   return (
     <section className={"chart panel " + (full ? "full" : "")}>
       <div className="line">
@@ -244,7 +247,7 @@ function Plot({
           }}
           onDoubleClick={() => select([0, all.length - 1])}
         >
-          {ticks(lo, hi, 5).map((v) => (
+          {ticks(lo, hi, height < 150 ? 3 : 5).map((v) => (
             <g key={v}>
               <path
                 d={"M5 " + y(v) + "H" + (width - 58)}
@@ -259,14 +262,20 @@ function Plot({
           {Array.from({ length: n }, (_, i) => {
             const a = Math.round((i * (rows.length - 1)) / (n - 1));
             return (
-              <text
-                key={a}
-                x={x(a)}
-                y={height - 6}
-                textAnchor={!i ? "start" : i === n - 1 ? "end" : "middle"}
-              >
-                {rows[a].date.slice(0, rows.length < 20 ? 10 : 7)}
-              </text>
+              <g key={a}>
+                <path
+                  d={"M" + x(a) + " 4V" + (height - 31)}
+                  stroke="var(--edge)"
+                  strokeDasharray="2 3"
+                />
+                <text
+                  x={x(a)}
+                  y={height - 6}
+                  textAnchor={!i ? "start" : i === n - 1 ? "end" : "middle"}
+                >
+                  {rows[a].date.slice(0, rows.length < 20 ? 10 : 7)}
+                </text>
+              </g>
             );
           })}
           <polygon
@@ -285,7 +294,7 @@ function Plot({
               points={points(k).join(" ")}
               fill="none"
               stroke={colors[i]}
-              strokeWidth={band && i < 2 ? 1.4 : i ? 1.7 : 2.15}
+              strokeWidth={band && i < 2 ? 1.2 : i ? 1.35 : 1.65}
               strokeDasharray={band && i < 2 ? "5 3" : undefined}
               strokeLinejoin="round"
             />

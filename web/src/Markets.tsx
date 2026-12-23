@@ -362,49 +362,125 @@ export function Markets({
           </select>
         )}
       </div>
-      <div className="split">
-        <Chart
-          title={"EUR/" + a + "  ·  Annualised volatility"}
-          rows={rows}
-          keys={
-            page === 1 && other !== model
-              ? [model, "actual", other]
-              : [model, "actual"]
-          }
-          caption="Each date ends a group of five forecast origins. Hover, tap or use arrow keys to inspect the mean."
-        />
-        <Ranking m={m} model={model} pick={pick} />
-      </div>
-      {page === 0 ? (
-        <section className="panel">
-          <div className="line">
-            <h2>Currency monitor</h2>
-            <small>Last five origins · EUR base</small>
-          </div>
-          <Table
-            headers={[
-              "Instrument",
-              model,
-              "Realised",
-              "Stress",
-              "Full QLIKE",
-              "Lowest loss",
-            ]}
-            rows={assets.map((asset) => {
-              const b = d.markets[asset + "-" + h],
-                r = b.series.at(-1)!;
-              return [
-                "EUR / " + asset,
-                pct(+r[model]!),
-                pct(+r.actual!),
-                pct(+r.stress!),
-                num(b.models[model].qlike),
-                Object.keys(b.models)[0],
-              ];
-            })}
+      <div className="desk">
+        <div className="book">
+          <Ranking m={m} model={model} pick={pick} />
+          <section className="panel">
+            <h2>Forecast errors · full sample</h2>
+            <Table
+              headers={["Model", "MAE", "RMSE", "QLIKE"]}
+              rows={sortedModels(m, "All").map(([name, v]) => [
+                <button
+                  key={name}
+                  className="symbol"
+                  aria-pressed={name === model}
+                  onClick={() => pick(name)}
+                >
+                  {name}
+                </button>,
+                pct(v.mae),
+                pct(v.rmse),
+                num(v.qlike),
+              ])}
+            />
+            <small>
+              Ordered by observed loss. Rankings do not establish superiority.
+            </small>
+          </section>
+        </div>
+        <div className="plots">
+          <Chart
+            title={"EUR/" + a + "  ·  Annualised volatility"}
+            rows={rows}
+            keys={
+              page === 1 && other !== model
+                ? [model, "actual", other]
+                : [model, "actual"]
+            }
+            caption="Each date ends a group of five forecast origins. Hover, tap or use arrow keys to inspect the mean."
           />
-        </section>
-      ) : (
+          <Chart
+            compact
+            band
+            rows={rows}
+            keys={["low", "high", "actual"]}
+            title="Conditional quantiles · 5th–95th"
+          />
+          <Chart
+            compact
+            rows={rows}
+            keys={["stress"]}
+            title="Filtered stress probability"
+          />
+        </div>
+        <div className="tape">
+          <section className="panel">
+            <div className="line">
+              <h2>Currency monitor</h2>
+              <small>Last five origins · EUR base</small>
+            </div>
+            <Table
+              headers={["Pair", model, "Realised", "Stress", "QLIKE", "Leader"]}
+              rows={assets.map((asset) => {
+                const b = d.markets[asset + "-" + h],
+                  r = b.series.at(-1)!;
+                return [
+                  "EUR/" + asset,
+                  pct(+r[model]!),
+                  pct(+r.actual!),
+                  pct(+r.stress!),
+                  num(b.models[model].qlike),
+                  Object.keys(b.models)[0],
+                ];
+              })}
+            />
+          </section>
+          <section className="panel">
+            <h2>Band diagnostics · nominal 90%</h2>
+            <Table
+              headers={["State", "Origins", "Coverage", "Below", "Above"]}
+              rows={Object.entries(m.zones).map(([k, z]) => [
+                k,
+                z.n,
+                pct(z.coverage),
+                pct(z.below),
+                pct(z.above),
+              ])}
+            />
+            <small>
+              Full coverage · 95% block interval{" "}
+              {m.coverage_ci.map((x) => pct(x, 1)).join(" – ")}. Coverage is not
+              guaranteed.
+            </small>
+          </section>
+          <section className="panel">
+            <h2>EUR/{a} · recent five-origin means</h2>
+            <Table
+              headers={["End date", model, "Realised", "Stress", "Coverage"]}
+              rows={rows
+                .slice(-17)
+                .reverse()
+                .map((r) => [
+                  r.date,
+                  pct(+r[model]!),
+                  pct(+r.actual!),
+                  pct(+r.stress!),
+                  <span
+                    key={r.date}
+                    className={r.coverage === 1 ? "covered" : "miss"}
+                  >
+                    {pct(+r.coverage!, 0)}
+                  </span>,
+                ])}
+            />
+            <small>
+              Green marks all five outcomes inside the quantile band. Red marks
+              one or more misses.
+            </small>
+          </section>
+        </div>
+      </div>
+      {page === 1 && (
         <>
           <section className="panel">
             <h2>Exploratory leaders · {m.lead.pair}</h2>

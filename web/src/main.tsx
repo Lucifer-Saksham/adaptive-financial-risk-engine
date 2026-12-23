@@ -15,18 +15,15 @@ import {
   Sun,
   Moon,
   Search,
-  Menu,
-  X,
-  ChevronRight,
   ArrowUpRight,
-  Database,
   Command,
 } from "lucide-react";
 import "@fontsource-variable/inter";
-import "@fontsource-variable/source-serif-4";
+
 import "@fontsource/ibm-plex-mono/400.css";
 import { PanelLeft, CalendarDays } from "lucide-react";
 import "./style.css";
+import "./terminal.css";
 import { load, assets, horizons, type Data } from "./data";
 import { Markets, Tabs } from "./Markets";
 import { Reliability } from "./Reliability";
@@ -56,21 +53,26 @@ const icons = [
   FlaskConical,
   BookOpen,
 ];
-const groups: Record<number, string> = {
-  0: "Markets",
-  5: "Model operations",
-  7: "Portfolio",
-  9: "Research",
-};
+const codes = [
+  "FX",
+  "VOL",
+  "BAND",
+  "REG",
+  "CRISIS",
+  "REL",
+  "POL",
+  "RISK",
+  "TEST",
+  "AUD",
+];
 function App() {
   const [data, set] = useState<Data>(),
     [failed, fail] = useState(false);
   const [page, go] = useState(0),
-    [menu, toggle] = useState(false),
     [search, open] = useState(false),
     [query, type] = useState("");
   const [theme, mode] = useState(
-    localStorage.edition === "dark" ? "dark" : "light",
+    localStorage.terminalEdition === "light" ? "light" : "dark",
   );
   const [a, asset] = useState(
     assets.includes(localStorage.pair) ? localStorage.pair : "USD",
@@ -95,7 +97,7 @@ function App() {
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.edition = theme;
+    localStorage.terminalEdition = theme;
     localStorage.pair = a;
     localStorage.horizon = h;
     if (data) localStorage.forecaster = model;
@@ -122,7 +124,6 @@ function App() {
         open((v) => !v);
       }
       if (e.key === "Escape") {
-        toggle(false);
         open(false);
       }
     };
@@ -137,9 +138,22 @@ function App() {
         previous.focus();
     };
   }, [search]);
+  useEffect(() => {
+    document
+      .querySelector("nav [aria-current]")
+      ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [page, data, compact]);
+  function matches(name: string, index: number) {
+    const text = query.trim().toLowerCase();
+    return (
+      name.toLowerCase().includes(text) ||
+      codes[index].toLowerCase() === text ||
+      Number(text) === index + 1
+    );
+  }
   function navigate(i: number) {
     go(i);
-    toggle(false);
+
     open(false);
     type("");
     scrollTo(0, 0);
@@ -170,61 +184,20 @@ function App() {
         aria-current={page === i ? "page" : undefined}
         onClick={() => navigate(i)}
       >
+        <code>{String(i + 1).padStart(2, "0")}</code>
         <Icon />
-        <span>{title}</span>
+        <span>{compact && !search ? codes[i] : title}</span>
       </button>
     );
   };
   return (
     <>
-      <div className={menu ? "veil" : ""} onClick={() => toggle(false)} />
-      <aside
-        className={(menu ? "open " : "") + (compact ? "collapsed" : "")}
-        inert={search}
-      >
-        <div className="brand">
-          <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M1 31 15 4h6L7 31zm10 0L23 8l3 6-9 17zm10 0 7-13 7 13z"
-            />
-          </svg>
-          <span>afrie</span>
-          <button
-            aria-label="Close"
-            className="mobile"
-            onClick={() => toggle(false)}
-          >
-            <X />
-          </button>
-        </div>
-        <nav>
-          {pages.map((title, i) => (
-            <div key={i}>
-              {groups[i] && <small>{groups[i]}</small>}
-              {link(title, i)}
-            </div>
-          ))}
-        </nav>
-        <div className="foot">
-          <Database />{" "}
-          <div>
-            Research snapshot<small>ECB / Retrospective</small>
-          </div>
-        </div>
-      </aside>
       <main inert={search}>
         <header>
-          <button
-            aria-label="Menu"
-            className="mobile"
-            onClick={() => toggle(true)}
-          >
-            <Menu />
-          </button>
+          <strong className="terminalLogo">AFRIE</strong>
           <button
             className="desktop bare"
-            aria-label="Toggle sidebar"
+            aria-label="Toggle workspace codes"
             onClick={() => {
               localStorage.compact = compact ? "no" : "yes";
               collapse(!compact);
@@ -232,23 +205,21 @@ function App() {
           >
             <PanelLeft />
           </button>
-          <span className="crumb">
-            Research desk <ChevronRight />
-          </span>
-          <b className="issue"> {String(page + 1).padStart(2, "0")} / 10</b>
-          <div className="spacer" />
-          <span className="asof">
-            <CalendarDays /> {market ? m.series.at(-1)!.date : "V3 study"}
-          </span>
           <button
             className="search"
             aria-label="Search"
             onClick={() => open(true)}
           >
             <Search />
-            <span>Jump to…</span>
+            <span>Workspace name / code / number</span>
             <kbd>⌘ K</kbd>
+            <b>GO</b>
           </button>
+          <div className="spacer" />
+          <span className="snapshot">RESEARCH ONLY · NO LIVE FEED</span>
+          <span className="asof">
+            <CalendarDays /> {market ? m.series.at(-1)!.date : "V3 study"}
+          </span>
           <button
             aria-label="Switch theme"
             className="bare"
@@ -263,11 +234,11 @@ function App() {
             Code <ArrowUpRight />
           </a>
         </header>
+        <nav aria-label="Workspaces">{pages.map(link)}</nav>
         <article key={page} data-page={page}>
           <div className="heading">
             <div>
               <div className="kicker">
-                <b>AFRIE &nbsp; / &nbsp; {String(page + 1).padStart(2, "0")}</b>
                 <i />
                 {page === 8
                   ? "SIMULATED STRESS"
@@ -347,24 +318,18 @@ function App() {
               <Command />
               <input
                 autoFocus
-                placeholder="Find a workspace"
+                aria-label="Find a workspace"
+                placeholder="Workspace name, code or number"
                 value={query}
                 onChange={(e) => type(e.target.value)}
                 onKeyDown={(e) => {
-                  const i = pages.findIndex((x) =>
-                    x.toLowerCase().includes(query.toLowerCase()),
-                  );
+                  const i = pages.findIndex(matches);
                   if (e.key === "Enter" && i >= 0) navigate(i);
                 }}
               />
             </label>
-            {pages.map(
-              (k, i) =>
-                k.toLowerCase().includes(query.toLowerCase()) && link(k, i),
-            )}
-            {!pages.some((k) =>
-              k.toLowerCase().includes(query.toLowerCase()),
-            ) && <p>No matching workspace</p>}
+            {pages.map((k, i) => matches(k, i) && link(k, i))}
+            {!pages.some(matches) && <p>No matching workspace</p>}
           </div>
         </div>
       )}
